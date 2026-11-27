@@ -1,0 +1,33 @@
+# .NET
+bin/
+obj/
+.vs/
+TestResults/
+*.user
+*.suo
+
+# Native build outputs
+*.o
+*.exe
+*.dll
+hello
+
+# Virtual machines
+*.vdi
+*.vmdk
+*.vbox
+*.iso
+
+# Local data
+local/
+artifacts/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# IDE
+.idea/
+.vscode/

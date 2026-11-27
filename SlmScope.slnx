@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SlmScope.Cli/SlmScope.Cli.csproj" />
+    <Project Path="src/SlmScope.Core/SlmScope.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SlmScope.Core.Tests/SlmScope.Core.Tests.csproj" />
+  </Folder>
+</Solution>
