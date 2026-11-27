@@ -1,23 +1,48 @@
 ﻿using SlmScope.Core.Analysis;
+using SlmScope.Core.Models;
 using SlmScope.Core.Parsing;
+using SlmScope.Core.Reporting;
 
-Console.WriteLine("SLMScope v0.2.0");
+const string version = "0.3.0";
+
+Console.WriteLine($"SLMScope v{version}");
 Console.WriteLine("QNX SLM Configuration Analyzer");
 Console.WriteLine(new string('=', 50));
 Console.WriteLine();
 
-if (args.Length != 2 || args[0] != "analyze")
+if ((args.Length != 2 && args.Length != 4) ||
+    args[0] != "analyze" ||
+    (args.Length == 4 && args[2] != "--json"))
 {
     Console.WriteLine("Usage:");
     Console.WriteLine("  slmscope analyze <slm-config-path>");
+    Console.WriteLine("  slmscope analyze <slm-config-path> --json <output-path>");
+
     return 1;
 }
 
 try
 {
+    var configurationPath = args[1];
+
+    string? jsonOutputPath = args.Length == 4
+        ? args[3]
+        : null;
+
+    if (jsonOutputPath is not null &&
+        string.Equals(
+            Path.GetFullPath(configurationPath),
+            Path.GetFullPath(jsonOutputPath),
+            StringComparison.OrdinalIgnoreCase))
+    {
+        throw new ArgumentException(
+            "The report cannot overwrite the input configuration."
+        );
+    }
+
     var parser = new SlmConfigurationParser();
 
-    var configuration = parser.Parse(args[1]);
+    var configuration = parser.Parse(configurationPath);
 
     var analyzer = new SlmGraphAnalyzer();
 
@@ -105,6 +130,28 @@ try
         );
     }
 
+    if (jsonOutputPath is not null)
+    {
+        var report = new SlmReport(
+            SchemaVersion: "1.0",
+            ToolVersion: version,
+            GeneratedAtUtc: DateTimeOffset.UtcNow,
+            SourceFile: Path.GetFileName(configurationPath),
+            AnalysisType: "static-dependency-analysis",
+            Configuration: configuration,
+            Analysis: result
+        );
+
+        var writer = new JsonReportWriter();
+
+        writer.Write(report, jsonOutputPath);
+
+        Console.WriteLine();
+        Console.WriteLine("JSON REPORT");
+        Console.WriteLine(new string('-', 50));
+        Console.WriteLine($"Saved to: {Path.GetFullPath(jsonOutputPath)}");
+    }
+
     Console.WriteLine();
 
     Console.WriteLine(
@@ -118,5 +165,6 @@ try
 catch (Exception exception)
 {
     Console.Error.WriteLine($"Error: {exception.Message}");
+
     return 1;
 }
