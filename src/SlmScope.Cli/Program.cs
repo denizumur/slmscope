@@ -2,22 +2,18 @@
 using SlmScope.Core.Models;
 using SlmScope.Core.Parsing;
 using SlmScope.Core.Reporting;
+using SlmScope.Core.Runtime;
 
-const string version = "0.3.0";
+const string version = "0.4.0";
 
 Console.WriteLine($"SLMScope v{version}");
-Console.WriteLine("QNX SLM Configuration Analyzer");
-Console.WriteLine(new string('=', 50));
+Console.WriteLine("QNX SLM Configuration and Readiness Analyzer");
+Console.WriteLine(new string('=', 60));
 Console.WriteLine();
 
-if ((args.Length != 2 && args.Length != 4) ||
-    args[0] != "analyze" ||
-    (args.Length == 4 && args[2] != "--json"))
+if (args.Length < 2 || args[0] != "analyze")
 {
-    Console.WriteLine("Usage:");
-    Console.WriteLine("  slmscope analyze <slm-config-path>");
-    Console.WriteLine("  slmscope analyze <slm-config-path> --json <output-path>");
-
+    PrintUsage();
     return 1;
 }
 
@@ -25,41 +21,70 @@ try
 {
     var configurationPath = args[1];
 
-    string? jsonOutputPath = args.Length == 4
-        ? args[3]
-        : null;
+    string? jsonOutputPath = null;
+    string? eventsPath = null;
 
-    if (jsonOutputPath is not null &&
-        string.Equals(
-            Path.GetFullPath(configurationPath),
-            Path.GetFullPath(jsonOutputPath),
-            StringComparison.OrdinalIgnoreCase))
+    for (var index = 2; index < args.Length; index += 2)
     {
-        throw new ArgumentException(
-            "The report cannot overwrite the input configuration."
+        if (index + 1 >= args.Length)
+        {
+            throw new ArgumentException(
+                $"Missing value for '{args[index]}'."
+            );
+        }
+
+        switch (args[index])
+        {
+            case "--json" when jsonOutputPath is null:
+                jsonOutputPath = args[index + 1];
+                break;
+
+            case "--events" when eventsPath is null:
+                eventsPath = args[index + 1];
+                break;
+
+            default:
+                throw new ArgumentException(
+                    $"Unknown or duplicate option '{args[index]}'."
+                );
+        }
+    }
+
+    if (jsonOutputPath is not null)
+    {
+        EnsureDifferentPaths(
+            configurationPath,
+            jsonOutputPath
         );
+
+        if (eventsPath is not null)
+        {
+            EnsureDifferentPaths(
+                eventsPath,
+                jsonOutputPath
+            );
+        }
     }
 
     var parser = new SlmConfigurationParser();
-
     var configuration = parser.Parse(configurationPath);
 
     var analyzer = new SlmGraphAnalyzer();
-
     var result = analyzer.Analyze(configuration);
 
     Console.WriteLine("CONFIGURATION SUMMARY");
-    Console.WriteLine(new string('-', 50));
+    Console.WriteLine(new string('-', 60));
 
     Console.WriteLine($"Components   : {result.ComponentCount}");
     Console.WriteLine($"Dependencies : {result.DependencyCount}");
     Console.WriteLine($"Diagnostics  : {result.Diagnostics.Count}");
-    Console.WriteLine($"Status       : {(result.IsValid ? "VALID" : "INVALID")}");
+    Console.WriteLine(
+        $"Status       : {(result.IsValid ? "VALID" : "INVALID")}"
+    );
 
     Console.WriteLine();
-
     Console.WriteLine("DIAGNOSTICS");
-    Console.WriteLine(new string('-', 50));
+    Console.WriteLine(new string('-', 60));
 
     if (result.Diagnostics.Count == 0)
     {
@@ -77,20 +102,17 @@ try
     }
 
     Console.WriteLine();
-
     Console.WriteLine("COMPONENTS");
-    Console.WriteLine(new string('-', 50));
+    Console.WriteLine(new string('-', 60));
 
     foreach (var component in configuration.Components)
     {
         Console.WriteLine($"Component: {component.Name}");
+        Console.WriteLine($"  Command: {component.Command ?? "-"}");
 
         Console.WriteLine(
-            $"  Command: {component.Command ?? "-"}"
-        );
-
-        Console.WriteLine(
-            $"  Wait mode: {component.WaitFor?.Mode ?? "not specified"}"
+            $"  Wait mode: " +
+            $"{component.WaitFor?.Mode ?? "not specified"}"
         );
 
         if (component.WaitFor is not null)
@@ -114,9 +136,11 @@ try
     if (result.IsValid)
     {
         Console.WriteLine("VALID TOPOLOGICAL ORDER");
-        Console.WriteLine(new string('-', 50));
+        Console.WriteLine(new string('-', 60));
 
-        for (var index = 0; index < result.StartupOrder.Count; index++)
+        for (var index = 0;
+             index < result.StartupOrder.Count;
+             index++)
         {
             Console.WriteLine(
                 $"{index + 1,2}. {result.StartupOrder[index]}"
@@ -130,16 +154,122 @@ try
         );
     }
 
+    ReadinessAnalysisResult? readiness = null;
+
+    if (eventsPath is not null && result.IsValid)
+    {
+        var evidenceParser = new RuntimeEvidenceParser();
+        var evidence = evidenceParser.Parse(eventsPath);
+
+        var readinessAnalyzer = new ReadinessAnalyzer();
+
+        readiness = readinessAnalyzer.Analyze(
+            configuration,
+            evidence
+        );
+
+        Console.WriteLine();
+        Console.WriteLine("OBSERVED SERVICE TIMINGS");
+        Console.WriteLine(new string('-', 60));
+
+        foreach (var service in readiness.Services)
+        {
+            var duration = service.StartupDurationMs.HasValue
+                ? $"{service.StartupDurationMs.Value:F3} ms"
+                : "unknown";
+
+            Console.WriteLine(
+                $"{service.Component,-20} {duration}"
+            );
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("READINESS CONSTRAINTS");
+        Console.WriteLine(new string('-', 60));
+
+        foreach (var constraint in readiness.Constraints)
+        {
+            var gap = constraint.GapMs.HasValue
+                ? $"{constraint.GapMs.Value:F3} ms"
+                : "unknown";
+
+            Console.WriteLine(
+                $"{constraint.Prerequisite} -> " +
+                $"{constraint.Dependent}"
+            );
+
+            Console.WriteLine(
+                $"  Status : {constraint.Status}"
+            );
+
+            Console.WriteLine($"  Gap    : {gap}");
+
+            Console.WriteLine(
+                $"  Reason : {constraint.ReasonCode}"
+            );
+
+            Console.WriteLine(
+                $"  Details: {constraint.Explanation}"
+            );
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("READINESS SUMMARY");
+        Console.WriteLine(new string('-', 60));
+
+        Console.WriteLine(
+            $"Satisfied     : {readiness.SatisfiedCount}"
+        );
+
+        Console.WriteLine(
+            $"Violated      : {readiness.ViolatedCount}"
+        );
+
+        Console.WriteLine(
+            $"Indeterminate : {readiness.IndeterminateCount}"
+        );
+
+        Console.WriteLine();
+        Console.WriteLine(
+            "Evidence must originate from one run and " +
+            "one monotonic clock domain."
+        );
+
+        Console.WriteLine(
+            "Application readiness is not equivalent to " +
+            "SLM activation."
+        );
+
+        Console.WriteLine(
+            "Virtual machine timings are not " +
+            "real-time performance guarantees."
+        );
+    }
+
+    if (eventsPath is not null && !result.IsValid)
+    {
+        Console.WriteLine();
+        Console.WriteLine(
+            "Runtime analysis skipped: invalid dependency graph."
+        );
+    }
+
     if (jsonOutputPath is not null)
     {
         var report = new SlmReport(
-            SchemaVersion: "1.0",
+            SchemaVersion: "1.1",
             ToolVersion: version,
             GeneratedAtUtc: DateTimeOffset.UtcNow,
             SourceFile: Path.GetFileName(configurationPath),
-            AnalysisType: "static-dependency-analysis",
+            AnalysisType: readiness is null
+                ? "static-dependency-analysis"
+                : "observed-readiness-analysis",
             Configuration: configuration,
-            Analysis: result
+            Analysis: result,
+            Readiness: readiness,
+            EvidenceSource: eventsPath is null
+                ? null
+                : Path.GetFileName(eventsPath)
         );
 
         var writer = new JsonReportWriter();
@@ -148,23 +278,78 @@ try
 
         Console.WriteLine();
         Console.WriteLine("JSON REPORT");
-        Console.WriteLine(new string('-', 50));
-        Console.WriteLine($"Saved to: {Path.GetFullPath(jsonOutputPath)}");
+        Console.WriteLine(new string('-', 60));
+
+        Console.WriteLine(
+            $"Saved to: {Path.GetFullPath(jsonOutputPath)}"
+        );
     }
 
     Console.WriteLine();
 
-    Console.WriteLine(
-        result.IsValid
-            ? "ANALYSIS PASSED"
-            : "ANALYSIS FAILED"
-    );
+    if (!result.IsValid)
+    {
+        Console.WriteLine("ANALYSIS FAILED");
+        return 2;
+    }
 
-    return result.IsValid ? 0 : 2;
+    if (readiness is not null)
+    {
+        if (readiness.ViolatedCount > 0)
+        {
+            Console.WriteLine("READINESS VIOLATIONS DETECTED");
+            return 3;
+        }
+
+        if (readiness.IndeterminateCount > 0)
+        {
+            Console.WriteLine("READINESS ANALYSIS INCOMPLETE");
+            return 4;
+        }
+    }
+
+    Console.WriteLine("ANALYSIS PASSED");
+
+    return 0;
 }
 catch (Exception exception)
 {
     Console.Error.WriteLine($"Error: {exception.Message}");
-
     return 1;
+}
+
+static void PrintUsage()
+{
+    Console.WriteLine("Usage:");
+
+    Console.WriteLine(
+        "  slmscope analyze <config>"
+    );
+
+    Console.WriteLine(
+        "  slmscope analyze <config> --json <output>"
+    );
+
+    Console.WriteLine(
+        "  slmscope analyze <config> --events <jsonl>"
+    );
+
+    Console.WriteLine(
+        "  slmscope analyze <config> --events <jsonl> --json <output>"
+    );
+}
+
+static void EnsureDifferentPaths(
+    string inputPath,
+    string outputPath)
+{
+    if (string.Equals(
+        Path.GetFullPath(inputPath),
+        Path.GetFullPath(outputPath),
+        StringComparison.OrdinalIgnoreCase))
+    {
+        throw new ArgumentException(
+            "The report cannot overwrite an input file."
+        );
+    }
 }

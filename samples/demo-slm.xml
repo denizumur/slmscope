@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SLM:system>
+
+    <SLM:component name="database">
+        <SLM:command>svcsim</SLM:command>
+        <SLM:args>database 1500</SLM:args>
+    </SLM:component>
+
+    <SLM:component name="backend">
+        <SLM:command>svcsim</SLM:command>
+        <SLM:args>backend 800</SLM:args>
+        <SLM:depend>database</SLM:depend>
+    </SLM:component>
+
+    <SLM:component name="frontend">
+        <SLM:command>svcsim</SLM:command>
+        <SLM:args>frontend 200</SLM:args>
+        <SLM:depend>backend</SLM:depend>
+    </SLM:component>
+
+</SLM:system>

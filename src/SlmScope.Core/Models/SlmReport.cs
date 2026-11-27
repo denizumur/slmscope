@@ -7,5 +7,7 @@ public sealed record SlmReport(
     string SourceFile,
     string AnalysisType,
     SlmConfiguration Configuration,
-    SlmAnalysisResult Analysis
+    SlmAnalysisResult Analysis,
+    ReadinessAnalysisResult? Readiness = null,
+    string? EvidenceSource = null
 );

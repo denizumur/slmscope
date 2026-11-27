@@ -1,0 +1,171 @@
+using System.Text.Json;
+using SlmScope.Core.Models;
+
+namespace SlmScope.Core.Runtime;
+
+public sealed class RuntimeEvidenceParser
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public RuntimeEvidence Parse(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
+        if (!File.Exists(filePath))
+        {
+            throw new FileNotFoundException(
+                "Runtime evidence file was not found.",
+                filePath
+            );
+        }
+
+        var events = new List<RuntimeEvent>();
+
+        var lineNumber = 0;
+
+        foreach (var line in File.ReadLines(filePath))
+        {
+            lineNumber++;
+
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            RuntimeEvent? runtimeEvent;
+
+            try
+            {
+                runtimeEvent = JsonSerializer.Deserialize<RuntimeEvent>(
+                    line,
+                    Options
+                );
+            }
+            catch (JsonException exception)
+            {
+                throw new FormatException(
+                    $"Invalid JSON at line {lineNumber}.",
+                    exception
+                );
+            }
+
+            if (runtimeEvent is null)
+            {
+                throw new FormatException(
+                    $"Missing event at line {lineNumber}."
+                );
+            }
+
+            ValidateEvent(runtimeEvent, lineNumber);
+
+            events.Add(runtimeEvent);
+        }
+
+        if (events.Count == 0)
+        {
+            throw new FormatException(
+                "The runtime evidence file contains no events."
+            );
+        }
+
+        var services = events
+            .GroupBy(runtimeEvent => new
+            {
+                runtimeEvent.Component,
+                runtimeEvent.Pid
+            })
+            .Select(group =>
+            {
+                var startedEvents = group
+                    .Where(item => item.Event == "started")
+                    .ToList();
+
+                var readyEvents = group
+                    .Where(item => item.Event == "ready")
+                    .ToList();
+
+                if (startedEvents.Count > 1 ||
+                    readyEvents.Count > 1)
+                {
+                    throw new FormatException(
+                        $"Duplicate lifecycle events for " +
+                        $"'{group.Key.Component}' " +
+                        $"with PID {group.Key.Pid}."
+                    );
+                }
+
+                long? startedAt = startedEvents.Count == 1
+                    ? startedEvents[0].TimestampNs
+                    : null;
+
+                long? readyAt = readyEvents.Count == 1
+                    ? readyEvents[0].TimestampNs
+                    : null;
+
+                if (startedAt.HasValue &&
+                    readyAt.HasValue &&
+                    readyAt.Value < startedAt.Value)
+                {
+                    throw new FormatException(
+                        $"Ready timestamp precedes start timestamp " +
+                        $"for '{group.Key.Component}'."
+                    );
+                }
+
+                return new ServiceTiming(
+                    group.Key.Component,
+                    group.Key.Pid,
+                    startedAt,
+                    readyAt
+                );
+            })
+            .OrderBy(service =>
+                service.StartedAtNs ?? long.MaxValue)
+            .ToList();
+
+        return new RuntimeEvidence(events, services);
+    }
+
+    private static void ValidateEvent(
+        RuntimeEvent runtimeEvent,
+        int lineNumber)
+    {
+        if (string.IsNullOrWhiteSpace(runtimeEvent.Component))
+        {
+            throw new FormatException(
+                $"Missing component at line {lineNumber}."
+            );
+        }
+
+        if (runtimeEvent.Event is not ("started" or "ready"))
+        {
+            throw new FormatException(
+                $"Unsupported event at line {lineNumber}."
+            );
+        }
+
+        if (runtimeEvent.Clock != "CLOCK_MONOTONIC")
+        {
+            throw new FormatException(
+                $"Unsupported clock at line {lineNumber}."
+            );
+        }
+
+        if (runtimeEvent.TimestampNs <= 0)
+        {
+            throw new FormatException(
+                $"Invalid timestamp at line {lineNumber}."
+            );
+        }
+
+        if (runtimeEvent.Pid <= 0)
+        {
+            throw new FormatException(
+                $"Invalid PID at line {lineNumber}."
+            );
+        }
+    }
+}
