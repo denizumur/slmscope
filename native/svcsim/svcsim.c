@@ -23,9 +23,9 @@ static int64_t monotonic_ns(void)
          + ts.tv_nsec;
 }
 
-static int valid_name(const char *name)
+static int valid_identifier(const char *value)
 {
-    size_t length = strlen(name);
+    size_t length = strlen(value);
 
     if (length == 0 || length > 64)
     {
@@ -34,7 +34,7 @@ static int valid_name(const char *name)
 
     for (size_t i = 0; i < length; i++)
     {
-        unsigned char ch = (unsigned char)name[i];
+        unsigned char ch = (unsigned char)value[i];
 
         if (!isalnum(ch) && ch != '-' && ch != '_')
         {
@@ -66,14 +66,19 @@ static int sleep_ms(long milliseconds)
 static int emit_event(
     const char *component,
     const char *event,
+    const char *run_id,
     int64_t timestamp)
 {
     if (printf(
-        "{\"component\":\"%s\","
+        "{\"schemaVersion\":\"1.1\","
+        "\"runId\":\"%s\","
+        "\"source\":\"qnx-native-simulator\","
+        "\"component\":\"%s\","
         "\"event\":\"%s\","
         "\"timestampNs\":%" PRId64 ","
         "\"clock\":\"CLOCK_MONOTONIC\","
         "\"pid\":%ld}\n",
+        run_id,
         component,
         event,
         timestamp,
@@ -95,21 +100,28 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (argc != 3)
+    if (argc != 4)
     {
         fprintf(
             stderr,
-            "Usage: svcsim <component-name> <delay-ms>\n"
+            "Usage: svcsim <component-name> <delay-ms> <run-id>\n"
         );
 
         return 1;
     }
 
     const char *component = argv[1];
+    const char *run_id = argv[3];
 
-    if (!valid_name(component))
+    if (!valid_identifier(component))
     {
         fprintf(stderr, "Invalid component name.\n");
+        return 1;
+    }
+
+    if (!valid_identifier(run_id))
+    {
+        fprintf(stderr, "Invalid run ID.\n");
         return 1;
     }
 
@@ -133,7 +145,11 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (emit_event(component, "started", started) != 0)
+    if (emit_event(
+        component,
+        "started",
+        run_id,
+        started) != 0)
     {
         perror("emit_event");
         return 1;
@@ -153,7 +169,11 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (emit_event(component, "ready", ready) != 0)
+    if (emit_event(
+        component,
+        "ready",
+        run_id,
+        ready) != 0)
     {
         perror("emit_event");
         return 1;
