@@ -10,5 +10,6 @@ public sealed record SlmReport(
     SlmAnalysisResult Analysis,
     ReadinessAnalysisResult? Readiness = null,
     string? EvidenceSource = null,
-    EvidenceProvenance? Provenance = null
+    EvidenceProvenance? Provenance = null,
+    TimingAnalysisResult? Timing = null
 );

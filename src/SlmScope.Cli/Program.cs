@@ -4,12 +4,11 @@ using SlmScope.Core.Parsing;
 using SlmScope.Core.Reporting;
 using SlmScope.Core.Runtime;
 
-const string version = "0.5.0";
+const string version = "0.6.0";
 
 Console.WriteLine($"SLMScope v{version}");
-Console.WriteLine("QNX SLM Configuration and Readiness Analyzer");
-Console.WriteLine(new string('=', 60));
-Console.WriteLine();
+Console.WriteLine("QNX SLM Configuration and Timing Analyzer");
+Console.WriteLine(new string('=', 70));
 
 if (args.Length < 2 || args[0] != "analyze")
 {
@@ -52,32 +51,25 @@ try
 
     if (jsonOutputPath is not null)
     {
-        EnsureDifferentPaths(
-            configurationPath,
-            jsonOutputPath
-        );
+        EnsureDifferentPaths(configurationPath, jsonOutputPath);
 
         if (eventsPath is not null)
         {
-            EnsureDifferentPaths(
-                eventsPath,
-                jsonOutputPath
-            );
+            EnsureDifferentPaths(eventsPath, jsonOutputPath);
         }
     }
 
-    var parser = new SlmConfigurationParser();
-    var configuration = parser.Parse(configurationPath);
+    var configuration = new SlmConfigurationParser()
+        .Parse(configurationPath);
 
-    var analyzer = new SlmGraphAnalyzer();
-    var result = analyzer.Analyze(configuration);
+    var result = new SlmGraphAnalyzer()
+        .Analyze(configuration);
 
     PrintSection("CONFIGURATION SUMMARY");
 
     Console.WriteLine($"Components   : {result.ComponentCount}");
     Console.WriteLine($"Dependencies : {result.DependencyCount}");
     Console.WriteLine($"Diagnostics  : {result.Diagnostics.Count}");
-
     Console.WriteLine(
         $"Status       : {(result.IsValid ? "VALID" : "INVALID")}"
     );
@@ -104,14 +96,10 @@ try
     foreach (var component in configuration.Components)
     {
         Console.WriteLine($"Component: {component.Name}");
+        Console.WriteLine($"  Command: {component.Command ?? "-"}");
 
         Console.WriteLine(
-            $"  Command: {component.Command ?? "-"}"
-        );
-
-        Console.WriteLine(
-            $"  Wait mode: " +
-            $"{component.WaitFor?.Mode ?? "not specified"}"
+            $"  Wait mode: {component.WaitFor?.Mode ?? "not specified"}"
         );
 
         if (component.WaitFor is not null)
@@ -136,16 +124,12 @@ try
     {
         PrintSection("VALID TOPOLOGICAL ORDER");
 
-        for (var index = 0;
-             index < result.StartupOrder.Count;
-             index++)
+        for (var index = 0; index < result.StartupOrder.Count; index++)
         {
             Console.WriteLine(
                 $"{index + 1,2}. {result.StartupOrder[index]}"
             );
         }
-
-        Console.WriteLine();
 
         Console.WriteLine(
             "Note: This is one valid dependency order, " +
@@ -155,11 +139,12 @@ try
 
     ReadinessAnalysisResult? readiness = null;
     EvidenceProvenance? provenance = null;
+    TimingAnalysisResult? timing = null;
 
     if (eventsPath is not null && result.IsValid)
     {
-        var evidenceParser = new RuntimeEvidenceParser();
-        var evidence = evidenceParser.Parse(eventsPath);
+        var evidence = new RuntimeEvidenceParser()
+            .Parse(eventsPath);
 
         provenance = evidence.Provenance;
 
@@ -184,8 +169,6 @@ try
         Console.WriteLine(
             $"Status         : {provenance?.Status ?? "unknown"}"
         );
-
-        Console.WriteLine();
 
         Console.WriteLine(
             "Metadata consistency does not prove evidence authenticity."
@@ -214,18 +197,10 @@ try
             Console.WriteLine(
                 "WARNING: Evidence has no consistent run identity."
             );
-
-            Console.WriteLine(
-                "Readiness comparisons will be marked indeterminate."
-            );
         }
 
-        var readinessAnalyzer = new ReadinessAnalyzer();
-
-        readiness = readinessAnalyzer.Analyze(
-            configuration,
-            evidence
-        );
+        readiness = new ReadinessAnalyzer()
+            .Analyze(configuration, evidence);
 
         if (provenance?.IsConsistent != true)
         {
@@ -248,12 +223,9 @@ try
 
         foreach (var service in readiness.Services)
         {
-            var duration = service.StartupDurationMs.HasValue
-                ? $"{service.StartupDurationMs.Value:F3} ms"
-                : "unknown";
-
             Console.WriteLine(
-                $"{service.Component,-20} {duration}"
+                $"{service.Component,-20} " +
+                FormatMilliseconds(service.StartupDurationMs)
             );
         }
 
@@ -268,28 +240,18 @@ try
 
         foreach (var constraint in readiness.Constraints)
         {
-            var gap = constraint.GapMs.HasValue
-                ? $"{constraint.GapMs.Value:F3} ms"
-                : "unknown";
-
             Console.WriteLine(
-                $"{constraint.Prerequisite} -> " +
-                $"{constraint.Dependent}"
+                $"{constraint.Prerequisite} -> {constraint.Dependent}"
             );
 
-            Console.WriteLine(
-                $"  Status : {constraint.Status}"
-            );
-
-            Console.WriteLine($"  Gap    : {gap}");
+            Console.WriteLine($"  Status : {constraint.Status}");
 
             Console.WriteLine(
-                $"  Reason : {constraint.ReasonCode}"
+                $"  Gap    : {FormatMilliseconds(constraint.GapMs)}"
             );
 
-            Console.WriteLine(
-                $"  Details: {constraint.Explanation}"
-            );
+            Console.WriteLine($"  Reason : {constraint.ReasonCode}");
+            Console.WriteLine($"  Details: {constraint.Explanation}");
         }
 
         PrintSection("READINESS SUMMARY");
@@ -306,26 +268,90 @@ try
             $"Indeterminate : {readiness.IndeterminateCount}"
         );
 
-        Console.WriteLine();
+        timing = new CausalTimingAnalyzer()
+            .Analyze(configuration, evidence);
+
+        PrintSection("CAUSAL TIMING ANALYSIS");
+
+        Console.WriteLine($"Status: {timing.Status}");
 
         Console.WriteLine(
-            "Evidence must originate from one run and " +
-            "one monotonic clock domain."
+            $"Observed makespan: " +
+            FormatMilliseconds(timing.ObservedMakespanMs)
+        );
+
+        if (timing.LongestDependencyPath is not null)
+        {
+            Console.WriteLine();
+
+            Console.WriteLine("Longest weighted dependency path:");
+
+            Console.WriteLine(
+                string.Join(
+                    " -> ",
+                    timing.LongestDependencyPath.Components
+                )
+            );
+
+            Console.WriteLine(
+                $"Total initialization: " +
+                FormatMilliseconds(
+                    timing.LongestDependencyPath.TotalInitializationMs
+                )
+            );
+        }
+
+        PrintSection("RELATIVE SERVICE TIMELINE");
+
+        foreach (var entry in timing.Timeline)
+        {
+            Console.WriteLine($"Component: {entry.Component}");
+
+            Console.WriteLine(
+                $"  Started at : {FormatMilliseconds(entry.RelativeStartMs)}"
+            );
+
+            Console.WriteLine(
+                $"  Ready at   : {FormatMilliseconds(entry.RelativeReadyMs)}"
+            );
+
+            Console.WriteLine(
+                $"  Duration   : " +
+                FormatMilliseconds(entry.InitializationDurationMs)
+            );
+
+            Console.WriteLine(
+                $"  Gap        : {FormatMilliseconds(entry.ObservedGapMs)}"
+            );
+
+            Console.WriteLine(
+                $"  Latest prerequisite: " +
+                $"{entry.LatestReadyPrerequisite ?? "-"}"
+            );
+
+            Console.WriteLine($"  Status     : {entry.Status}");
+            Console.WriteLine();
+        }
+
+        PrintSection("ANALYSIS LIMITATIONS");
+
+        foreach (var note in timing.Notes)
+        {
+            Console.WriteLine($"- {note}");
+        }
+
+        Console.WriteLine(
+            "- Application readiness is not equivalent to SLM activation."
         );
 
         Console.WriteLine(
-            "Application readiness is not equivalent to SLM activation."
-        );
-
-        Console.WriteLine(
-            "Virtual machine timings are not " +
-            "real-time performance guarantees."
+            "- The weighted dependency path is a model, " +
+            "not the operating system's measured critical path."
         );
     }
 
     if (eventsPath is not null && !result.IsValid)
     {
-        Console.WriteLine();
         Console.WriteLine(
             "Runtime analysis skipped: invalid dependency graph."
         );
@@ -342,7 +368,7 @@ try
                     : "observed-readiness-analysis";
 
         var report = new SlmReport(
-            SchemaVersion: "1.2",
+            SchemaVersion: "1.3",
             ToolVersion: version,
             GeneratedAtUtc: DateTimeOffset.UtcNow,
             SourceFile: Path.GetFileName(configurationPath),
@@ -353,12 +379,11 @@ try
             EvidenceSource: eventsPath is null
                 ? null
                 : Path.GetFileName(eventsPath),
-            Provenance: provenance
+            Provenance: provenance,
+            Timing: timing
         );
 
-        var writer = new JsonReportWriter();
-
-        writer.Write(report, jsonOutputPath);
+        new JsonReportWriter().Write(report, jsonOutputPath);
 
         PrintSection("JSON REPORT");
 
@@ -384,7 +409,8 @@ try
         }
 
         if (readiness.IndeterminateCount > 0 ||
-            provenance?.IsConsistent != true)
+            provenance?.IsConsistent != true ||
+            timing?.Status != "Complete")
         {
             Console.WriteLine("READINESS ANALYSIS INCOMPLETE");
             return 4;
@@ -402,11 +428,18 @@ catch (Exception exception)
     return 1;
 }
 
+static string FormatMilliseconds(double? value)
+{
+    return value.HasValue
+        ? $"{value.Value:F3} ms"
+        : "unknown";
+}
+
 static void PrintSection(string title)
 {
     Console.WriteLine();
     Console.WriteLine(title);
-    Console.WriteLine(new string('-', 60));
+    Console.WriteLine(new string('-', 70));
 }
 
 static void PrintUsage()
