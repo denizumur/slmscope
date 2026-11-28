@@ -18,7 +18,11 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Satisfied, constraint.Status);
+        Assert.Equal(
+            ConstraintStatus.Satisfied,
+            constraint.Status
+        );
+
         Assert.Equal(100.0, constraint.GapMs!.Value);
         Assert.Equal(1, result.SatisfiedCount);
         Assert.Equal(0, result.ViolatedCount);
@@ -34,9 +38,18 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Violated, constraint.Status);
+        Assert.Equal(
+            ConstraintStatus.Violated,
+            constraint.Status
+        );
+
         Assert.Equal(-500.0, constraint.GapMs!.Value);
-        Assert.Equal("STARTED_BEFORE_READINESS", constraint.ReasonCode);
+
+        Assert.Equal(
+            "STARTED_BEFORE_READINESS",
+            constraint.ReasonCode
+        );
+
         Assert.Equal(1, result.ViolatedCount);
     }
 
@@ -50,7 +63,11 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Satisfied, constraint.Status);
+        Assert.Equal(
+            ConstraintStatus.Satisfied,
+            constraint.Status
+        );
+
         Assert.Equal(0.0, constraint.GapMs!.Value);
     }
 
@@ -63,8 +80,16 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Indeterminate, constraint.Status);
-        Assert.Equal("MISSING_PREREQUISITE", constraint.ReasonCode);
+        Assert.Equal(
+            ConstraintStatus.Indeterminate,
+            constraint.Status
+        );
+
+        Assert.Equal(
+            "MISSING_PREREQUISITE",
+            constraint.ReasonCode
+        );
+
         Assert.Null(constraint.GapMs);
     }
 
@@ -77,8 +102,15 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Indeterminate, constraint.Status);
-        Assert.Equal("MISSING_DEPENDENT", constraint.ReasonCode);
+        Assert.Equal(
+            ConstraintStatus.Indeterminate,
+            constraint.Status
+        );
+
+        Assert.Equal(
+            "MISSING_DEPENDENT",
+            constraint.ReasonCode
+        );
     }
 
     [Fact]
@@ -91,8 +123,15 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Indeterminate, constraint.Status);
-        Assert.Equal("MISSING_TIMESTAMP", constraint.ReasonCode);
+        Assert.Equal(
+            ConstraintStatus.Indeterminate,
+            constraint.Status
+        );
+
+        Assert.Equal(
+            "MISSING_TIMESTAMP",
+            constraint.ReasonCode
+        );
     }
 
     [Fact]
@@ -106,14 +145,114 @@ public sealed class ReadinessAnalyzerTests
 
         var constraint = Assert.Single(result.Constraints);
 
-        Assert.Equal(ConstraintStatus.Indeterminate, constraint.Status);
-        Assert.Equal("AMBIGUOUS_INSTANCE", constraint.ReasonCode);
+        Assert.Equal(
+            ConstraintStatus.Indeterminate,
+            constraint.Status
+        );
+
+        Assert.Equal(
+            "AMBIGUOUS_INSTANCE",
+            constraint.ReasonCode
+        );
+
         Assert.Equal(1, result.IndeterminateCount);
     }
 
-    private ReadinessAnalysisResult Analyze(params ServiceTiming[] services)
+    [Fact]
+    public void Analyze_MissingProvenance_ReturnsIndeterminate()
     {
-        var configuration = new SlmConfiguration(
+        var evidence = new RuntimeEvidence(
+            [],
+            [
+                Timing("database", 1, 1000000000, 2000000000),
+                Timing("backend", 2, 2100000000, 3000000000)
+            ],
+            null
+        );
+
+        var result = _analyzer.Analyze(
+            CreateConfiguration(),
+            evidence
+        );
+
+        var constraint = Assert.Single(result.Constraints);
+
+        Assert.Equal(
+            ConstraintStatus.Indeterminate,
+            constraint.Status
+        );
+
+        Assert.Equal(
+            "UNVERIFIED_PROVENANCE",
+            constraint.ReasonCode
+        );
+
+        Assert.Null(constraint.GapMs);
+        Assert.Equal(0, result.SatisfiedCount);
+    }
+
+    [Fact]
+    public void Analyze_LegacyProvenance_ReturnsIndeterminate()
+    {
+        var evidence = new RuntimeEvidence(
+            [],
+            [
+                Timing("database", 1, 1000000000, 2000000000),
+                Timing("backend", 2, 2100000000, 3000000000)
+            ],
+            new EvidenceProvenance(
+                null,
+                null,
+                null,
+                "CLOCK_MONOTONIC",
+                "LegacyUnverified"
+            )
+        );
+
+        var result = _analyzer.Analyze(
+            CreateConfiguration(),
+            evidence
+        );
+
+        var constraint = Assert.Single(result.Constraints);
+
+        Assert.Equal(
+            ConstraintStatus.Indeterminate,
+            constraint.Status
+        );
+
+        Assert.Equal(
+            "UNVERIFIED_PROVENANCE",
+            constraint.ReasonCode
+        );
+
+        Assert.Null(constraint.GapMs);
+    }
+
+    private ReadinessAnalysisResult Analyze(
+        params ServiceTiming[] services)
+    {
+        var evidence = new RuntimeEvidence(
+            [],
+            services,
+            new EvidenceProvenance(
+                "1.1",
+                "2013ddda-b718-4aca-8f27-9acb6472a58d",
+                "synthetic-fixture",
+                "CLOCK_MONOTONIC",
+                "MetadataConsistent"
+            )
+        );
+
+        return _analyzer.Analyze(
+            CreateConfiguration(),
+            evidence
+        );
+    }
+
+    private static SlmConfiguration CreateConfiguration()
+    {
+        return new SlmConfiguration(
         [
             new SlmComponent(
                 "database",
@@ -133,10 +272,6 @@ public sealed class ReadinessAnalyzerTests
                 null
             )
         ]);
-
-        var evidence = new RuntimeEvidence([], services);
-
-        return _analyzer.Analyze(configuration, evidence);
     }
 
     private static ServiceTiming Timing(

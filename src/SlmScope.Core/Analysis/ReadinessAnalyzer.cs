@@ -24,15 +24,32 @@ public sealed class ReadinessAnalyzer
 
         var constraints = new List<ReadinessConstraint>();
 
+        var provenanceIsConsistent =
+            evidence.Provenance?.IsConsistent == true;
+
         foreach (var component in configuration.Components)
         {
             foreach (var dependency in component.Dependencies)
             {
-                var constraint = EvaluateConstraint(
-                    dependency.ComponentName,
-                    component.Name,
-                    services
-                );
+                ReadinessConstraint constraint;
+
+                if (!provenanceIsConsistent)
+                {
+                    constraint = Indeterminate(
+                        dependency.ComponentName,
+                        component.Name,
+                        "UNVERIFIED_PROVENANCE",
+                        "A common run identity could not be established."
+                    );
+                }
+                else
+                {
+                    constraint = EvaluateConstraint(
+                        dependency.ComponentName,
+                        component.Name,
+                        services
+                    );
+                }
 
                 constraints.Add(constraint);
             }
@@ -85,6 +102,7 @@ public sealed class ReadinessAnalyzer
         }
 
         var prerequisiteTiming = prerequisiteInstances[0];
+
         var dependentTiming = dependentInstances[0];
 
         if (!prerequisiteTiming.IsComplete ||
