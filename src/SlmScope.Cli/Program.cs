@@ -1,10 +1,11 @@
-﻿using SlmScope.Core.Analysis;
+﻿using System.Globalization;
+using SlmScope.Core.Analysis;
 using SlmScope.Core.Models;
 using SlmScope.Core.Parsing;
 using SlmScope.Core.Reporting;
 using SlmScope.Core.Runtime;
 
-const string version = "0.6.0";
+const string version = "0.7.0";
 
 Console.WriteLine($"SLMScope v{version}");
 Console.WriteLine("QNX SLM Configuration and Timing Analyzer");
@@ -22,6 +23,8 @@ try
 
     string? jsonOutputPath = null;
     string? eventsPath = null;
+
+    WhatIfScenario? scenario = null;
 
     for (var index = 2; index < args.Length; index += 2)
     {
@@ -42,11 +45,22 @@ try
                 eventsPath = args[index + 1];
                 break;
 
+            case "--what-if" when scenario is null:
+                scenario = ParseScenario(args[index + 1]);
+                break;
+
             default:
                 throw new ArgumentException(
                     $"Unknown or duplicate option '{args[index]}'."
                 );
         }
+    }
+
+    if (scenario is not null && eventsPath is null)
+    {
+        throw new ArgumentException(
+            "--what-if requires --events."
+        );
     }
 
     if (jsonOutputPath is not null)
@@ -78,7 +92,9 @@ try
 
     if (result.Diagnostics.Count == 0)
     {
-        Console.WriteLine("No dependency graph issues detected.");
+        Console.WriteLine(
+            "No dependency graph issues detected."
+        );
     }
     else
     {
@@ -96,7 +112,10 @@ try
     foreach (var component in configuration.Components)
     {
         Console.WriteLine($"Component: {component.Name}");
-        Console.WriteLine($"  Command: {component.Command ?? "-"}");
+
+        Console.WriteLine(
+            $"  Command: {component.Command ?? "-"}"
+        );
 
         Console.WriteLine(
             $"  Wait mode: {component.WaitFor?.Mode ?? "not specified"}"
@@ -124,7 +143,9 @@ try
     {
         PrintSection("VALID TOPOLOGICAL ORDER");
 
-        for (var index = 0; index < result.StartupOrder.Count; index++)
+        for (var index = 0;
+             index < result.StartupOrder.Count;
+             index++)
         {
             Console.WriteLine(
                 $"{index + 1,2}. {result.StartupOrder[index]}"
@@ -140,6 +161,7 @@ try
     ReadinessAnalysisResult? readiness = null;
     EvidenceProvenance? provenance = null;
     TimingAnalysisResult? timing = null;
+    WhatIfAnalysisResult? whatIf = null;
 
     if (eventsPath is not null && result.IsValid)
     {
@@ -244,14 +266,21 @@ try
                 $"{constraint.Prerequisite} -> {constraint.Dependent}"
             );
 
-            Console.WriteLine($"  Status : {constraint.Status}");
+            Console.WriteLine(
+                $"  Status : {constraint.Status}"
+            );
 
             Console.WriteLine(
                 $"  Gap    : {FormatMilliseconds(constraint.GapMs)}"
             );
 
-            Console.WriteLine($"  Reason : {constraint.ReasonCode}");
-            Console.WriteLine($"  Details: {constraint.Explanation}");
+            Console.WriteLine(
+                $"  Reason : {constraint.ReasonCode}"
+            );
+
+            Console.WriteLine(
+                $"  Details: {constraint.Explanation}"
+            );
         }
 
         PrintSection("READINESS SUMMARY");
@@ -283,8 +312,9 @@ try
         if (timing.LongestDependencyPath is not null)
         {
             Console.WriteLine();
-
-            Console.WriteLine("Longest weighted dependency path:");
+            Console.WriteLine(
+                "Longest weighted dependency path:"
+            );
 
             Console.WriteLine(
                 string.Join(
@@ -348,6 +378,98 @@ try
             "- The weighted dependency path is a model, " +
             "not the operating system's measured critical path."
         );
+
+        if (scenario is not null)
+        {
+            whatIf = new WhatIfAnalyzer().Analyze(
+                configuration,
+                timing,
+                scenario
+            );
+
+            PrintSection("WHAT-IF ANALYSIS");
+
+            Console.WriteLine(
+                "HYPOTHETICAL MODEL - NOT AN OBSERVED MEASUREMENT"
+            );
+
+            Console.WriteLine();
+
+            Console.WriteLine($"Status: {whatIf.Status}");
+
+            Console.WriteLine(
+                $"Modified component    : {scenario.Component}"
+            );
+
+            Console.WriteLine(
+                $"New initialization   : " +
+                FormatMilliseconds(scenario.InitializationMs)
+            );
+
+            Console.WriteLine(
+                $"Observed makespan    : " +
+                FormatMilliseconds(whatIf.ObservedMakespanMs)
+            );
+
+            Console.WriteLine(
+                $"Baseline model       : " +
+                FormatMilliseconds(whatIf.BaselineModelMakespanMs)
+            );
+
+            Console.WriteLine(
+                $"Predicted makespan   : " +
+                FormatMilliseconds(whatIf.PredictedMakespanMs)
+            );
+
+            Console.WriteLine(
+                $"Estimated reduction  : " +
+                FormatMilliseconds(whatIf.EstimatedReductionMs)
+            );
+
+            Console.WriteLine(
+                $"Estimated reduction %: " +
+                FormatPercent(whatIf.EstimatedReductionPercent)
+            );
+
+            PrintSection("PREDICTED SERVICE TIMELINE");
+
+            foreach (var entry in whatIf.Timeline)
+            {
+                Console.WriteLine(
+                    $"Component: {entry.Component}" +
+                    (entry.IsModified ? " [MODIFIED]" : "")
+                );
+
+                Console.WriteLine(
+                    $"  Predicted start : " +
+                    FormatMilliseconds(entry.PredictedStartMs)
+                );
+
+                Console.WriteLine(
+                    $"  Predicted ready : " +
+                    FormatMilliseconds(entry.PredictedReadyMs)
+                );
+
+                Console.WriteLine(
+                    $"  Initialization  : " +
+                    FormatMilliseconds(entry.InitializationMs)
+                );
+
+                Console.WriteLine(
+                    $"  Gap assumption  : " +
+                    FormatMilliseconds(entry.ObservedGapAssumptionMs)
+                );
+
+                Console.WriteLine();
+            }
+
+            PrintSection("WHAT-IF MODEL ASSUMPTIONS");
+
+            foreach (var assumption in whatIf.Assumptions)
+            {
+                Console.WriteLine($"- {assumption}");
+            }
+        }
     }
 
     if (eventsPath is not null && !result.IsValid)
@@ -368,7 +490,7 @@ try
                     : "observed-readiness-analysis";
 
         var report = new SlmReport(
-            SchemaVersion: "1.3",
+            SchemaVersion: "1.4",
             ToolVersion: version,
             GeneratedAtUtc: DateTimeOffset.UtcNow,
             SourceFile: Path.GetFileName(configurationPath),
@@ -380,7 +502,8 @@ try
                 ? null
                 : Path.GetFileName(eventsPath),
             Provenance: provenance,
-            Timing: timing
+            Timing: timing,
+            WhatIf: whatIf
         );
 
         new JsonReportWriter().Write(report, jsonOutputPath);
@@ -417,6 +540,12 @@ try
         }
     }
 
+    if (whatIf is not null && whatIf.Status != "Predicted")
+    {
+        Console.WriteLine("WHAT-IF PREDICTION UNAVAILABLE");
+        return 4;
+    }
+
     Console.WriteLine("ANALYSIS PASSED");
 
     return 0;
@@ -424,14 +553,53 @@ try
 catch (Exception exception)
 {
     Console.Error.WriteLine($"Error: {exception.Message}");
-
     return 1;
+}
+
+static WhatIfScenario ParseScenario(string value)
+{
+    var parts = value.Split('=', 2);
+
+    if (parts.Length != 2 ||
+        string.IsNullOrWhiteSpace(parts[0]))
+    {
+        throw new ArgumentException(
+            "Invalid scenario. Expected component=duration-ms."
+        );
+    }
+
+    if (!double.TryParse(
+            parts[1],
+            NumberStyles.Float,
+            CultureInfo.InvariantCulture,
+            out var duration) ||
+        !double.IsFinite(duration) ||
+        duration < 0 ||
+        duration > 60000)
+    {
+        throw new ArgumentException(
+            "Duration must be a finite number between " +
+            "0 and 60000 milliseconds."
+        );
+    }
+
+    return new WhatIfScenario(
+        parts[0].Trim(),
+        duration
+    );
 }
 
 static string FormatMilliseconds(double? value)
 {
     return value.HasValue
         ? $"{value.Value:F3} ms"
+        : "unknown";
+}
+
+static string FormatPercent(double? value)
+{
+    return value.HasValue
+        ? $"{value.Value:F2}%"
         : "unknown";
 }
 
@@ -459,7 +627,8 @@ static void PrintUsage()
     );
 
     Console.WriteLine(
-        "  slmscope analyze <config> --events <jsonl> --json <output>"
+        "  slmscope analyze <config> --events <jsonl> " +
+        "--what-if <component=duration-ms> --json <output>"
     );
 }
 
