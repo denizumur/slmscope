@@ -451,4 +451,3 @@ Readiness violation handling is covered by synthetic unit tests.
 The two recorded QNX SLM experiments both satisfied their
 
 application readiness constraints.
-

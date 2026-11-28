@@ -629,4 +629,3 @@ QNX software, SDKs, and virtual machine images are not included.
 
 
 Developed by Deniz.
-
