@@ -6,4 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource
+      Include="../../dashboard/index.html"
+      LogicalName="SlmScope.Dashboard.index.html" />
+  </ItemGroup>
+
 </Project>

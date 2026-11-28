@@ -5,7 +5,7 @@ using SlmScope.Core.Parsing;
 using SlmScope.Core.Reporting;
 using SlmScope.Core.Runtime;
 
-const string version = "0.7.0";
+const string version = "0.8.0";
 
 Console.WriteLine($"SLMScope v{version}");
 Console.WriteLine("QNX SLM Configuration and Timing Analyzer");
@@ -22,6 +22,7 @@ try
     var configurationPath = args[1];
 
     string? jsonOutputPath = null;
+    string? htmlOutputPath = null;
     string? eventsPath = null;
 
     WhatIfScenario? scenario = null;
@@ -39,6 +40,10 @@ try
         {
             case "--json" when jsonOutputPath is null:
                 jsonOutputPath = args[index + 1];
+                break;
+
+            case "--html" when htmlOutputPath is null:
+                htmlOutputPath = args[index + 1];
                 break;
 
             case "--events" when eventsPath is null:
@@ -63,15 +68,12 @@ try
         );
     }
 
-    if (jsonOutputPath is not null)
-    {
-        EnsureDifferentPaths(configurationPath, jsonOutputPath);
-
-        if (eventsPath is not null)
-        {
-            EnsureDifferentPaths(eventsPath, jsonOutputPath);
-        }
-    }
+    ValidateOutputPaths(
+        configurationPath,
+        eventsPath,
+        jsonOutputPath,
+        htmlOutputPath
+    );
 
     var configuration = new SlmConfigurationParser()
         .Parse(configurationPath);
@@ -305,7 +307,7 @@ try
         Console.WriteLine($"Status: {timing.Status}");
 
         Console.WriteLine(
-            $"Observed makespan: " +
+            "Observed makespan: " +
             FormatMilliseconds(timing.ObservedMakespanMs)
         );
 
@@ -324,7 +326,7 @@ try
             );
 
             Console.WriteLine(
-                $"Total initialization: " +
+                "Total initialization: " +
                 FormatMilliseconds(
                     timing.LongestDependencyPath.TotalInitializationMs
                 )
@@ -335,7 +337,9 @@ try
 
         foreach (var entry in timing.Timeline)
         {
-            Console.WriteLine($"Component: {entry.Component}");
+            Console.WriteLine(
+                $"Component: {entry.Component}"
+            );
 
             Console.WriteLine(
                 $"  Started at : {FormatMilliseconds(entry.RelativeStartMs)}"
@@ -346,7 +350,7 @@ try
             );
 
             Console.WriteLine(
-                $"  Duration   : " +
+                "  Duration   : " +
                 FormatMilliseconds(entry.InitializationDurationMs)
             );
 
@@ -355,11 +359,14 @@ try
             );
 
             Console.WriteLine(
-                $"  Latest prerequisite: " +
+                "  Latest prerequisite: " +
                 $"{entry.LatestReadyPrerequisite ?? "-"}"
             );
 
-            Console.WriteLine($"  Status     : {entry.Status}");
+            Console.WriteLine(
+                $"  Status     : {entry.Status}"
+            );
+
             Console.WriteLine();
         }
 
@@ -402,32 +409,32 @@ try
             );
 
             Console.WriteLine(
-                $"New initialization   : " +
+                "New initialization   : " +
                 FormatMilliseconds(scenario.InitializationMs)
             );
 
             Console.WriteLine(
-                $"Observed makespan    : " +
+                "Observed makespan    : " +
                 FormatMilliseconds(whatIf.ObservedMakespanMs)
             );
 
             Console.WriteLine(
-                $"Baseline model       : " +
+                "Baseline model       : " +
                 FormatMilliseconds(whatIf.BaselineModelMakespanMs)
             );
 
             Console.WriteLine(
-                $"Predicted makespan   : " +
+                "Predicted makespan   : " +
                 FormatMilliseconds(whatIf.PredictedMakespanMs)
             );
 
             Console.WriteLine(
-                $"Estimated reduction  : " +
+                "Estimated reduction  : " +
                 FormatMilliseconds(whatIf.EstimatedReductionMs)
             );
 
             Console.WriteLine(
-                $"Estimated reduction %: " +
+                "Estimated reduction %: " +
                 FormatPercent(whatIf.EstimatedReductionPercent)
             );
 
@@ -441,22 +448,22 @@ try
                 );
 
                 Console.WriteLine(
-                    $"  Predicted start : " +
+                    "  Predicted start : " +
                     FormatMilliseconds(entry.PredictedStartMs)
                 );
 
                 Console.WriteLine(
-                    $"  Predicted ready : " +
+                    "  Predicted ready : " +
                     FormatMilliseconds(entry.PredictedReadyMs)
                 );
 
                 Console.WriteLine(
-                    $"  Initialization  : " +
+                    "  Initialization  : " +
                     FormatMilliseconds(entry.InitializationMs)
                 );
 
                 Console.WriteLine(
-                    $"  Gap assumption  : " +
+                    "  Gap assumption  : " +
                     FormatMilliseconds(entry.ObservedGapAssumptionMs)
                 );
 
@@ -479,7 +486,8 @@ try
         );
     }
 
-    if (jsonOutputPath is not null)
+    if (jsonOutputPath is not null ||
+        htmlOutputPath is not null)
     {
         var analysisType = readiness is null
             ? "static-dependency-analysis"
@@ -506,13 +514,37 @@ try
             WhatIf: whatIf
         );
 
-        new JsonReportWriter().Write(report, jsonOutputPath);
+        if (jsonOutputPath is not null)
+        {
+            new JsonReportWriter()
+                .Write(report, jsonOutputPath);
 
-        PrintSection("JSON REPORT");
+            PrintSection("JSON REPORT");
 
-        Console.WriteLine(
-            $"Saved to: {Path.GetFullPath(jsonOutputPath)}"
-        );
+            Console.WriteLine(
+                $"Saved to: {Path.GetFullPath(jsonOutputPath)}"
+            );
+        }
+
+        if (htmlOutputPath is not null)
+        {
+            new HtmlReportWriter()
+                .Write(report, htmlOutputPath);
+
+            PrintSection("HTML REPORT");
+
+            Console.WriteLine(
+                $"Saved to: {Path.GetFullPath(htmlOutputPath)}"
+            );
+
+            Console.WriteLine(
+                "Standalone report with embedded analysis data."
+            );
+
+            Console.WriteLine(
+                "Open the HTML file in a modern browser."
+            );
+        }
     }
 
     Console.WriteLine();
@@ -527,7 +559,10 @@ try
     {
         if (readiness.ViolatedCount > 0)
         {
-            Console.WriteLine("READINESS VIOLATIONS DETECTED");
+            Console.WriteLine(
+                "READINESS VIOLATIONS DETECTED"
+            );
+
             return 3;
         }
 
@@ -535,14 +570,21 @@ try
             provenance?.IsConsistent != true ||
             timing?.Status != "Complete")
         {
-            Console.WriteLine("READINESS ANALYSIS INCOMPLETE");
+            Console.WriteLine(
+                "READINESS ANALYSIS INCOMPLETE"
+            );
+
             return 4;
         }
     }
 
-    if (whatIf is not null && whatIf.Status != "Predicted")
+    if (whatIf is not null &&
+        whatIf.Status != "Predicted")
     {
-        Console.WriteLine("WHAT-IF PREDICTION UNAVAILABLE");
+        Console.WriteLine(
+            "WHAT-IF PREDICTION UNAVAILABLE"
+        );
+
         return 4;
     }
 
@@ -552,7 +594,10 @@ try
 }
 catch (Exception exception)
 {
-    Console.Error.WriteLine($"Error: {exception.Message}");
+    Console.Error.WriteLine(
+        $"Error: {exception.Message}"
+    );
+
     return 1;
 }
 
@@ -623,26 +668,81 @@ static void PrintUsage()
     );
 
     Console.WriteLine(
+        "  slmscope analyze <config> --html <output>"
+    );
+
+    Console.WriteLine(
         "  slmscope analyze <config> --events <jsonl>"
     );
 
     Console.WriteLine(
         "  slmscope analyze <config> --events <jsonl> " +
-        "--what-if <component=duration-ms> --json <output>"
+        "--what-if <component=duration-ms> " +
+        "--json <output> --html <output>"
     );
 }
 
+static void ValidateOutputPaths(
+    string configurationPath,
+    string? eventsPath,
+    string? jsonOutputPath,
+    string? htmlOutputPath)
+{
+    if (jsonOutputPath is not null)
+    {
+        EnsureDifferentPaths(
+            configurationPath,
+            jsonOutputPath
+        );
+
+        if (eventsPath is not null)
+        {
+            EnsureDifferentPaths(
+                eventsPath,
+                jsonOutputPath
+            );
+        }
+    }
+
+    if (htmlOutputPath is not null)
+    {
+        EnsureDifferentPaths(
+            configurationPath,
+            htmlOutputPath
+        );
+
+        if (eventsPath is not null)
+        {
+            EnsureDifferentPaths(
+                eventsPath,
+                htmlOutputPath
+            );
+        }
+    }
+
+    if (jsonOutputPath is not null &&
+        htmlOutputPath is not null)
+    {
+        EnsureDifferentPaths(
+            jsonOutputPath,
+            htmlOutputPath
+        );
+    }
+}
+
 static void EnsureDifferentPaths(
-    string inputPath,
-    string outputPath)
+    string firstPath,
+    string secondPath)
 {
     if (string.Equals(
-        Path.GetFullPath(inputPath),
-        Path.GetFullPath(outputPath),
+        Path.GetFullPath(firstPath),
+        Path.GetFullPath(secondPath),
         StringComparison.OrdinalIgnoreCase))
     {
         throw new ArgumentException(
-            "The report cannot overwrite an input file."
+            "Input and output paths must be distinct. " +
+            "Report files cannot overwrite input files " +
+            "or each other."
         );
     }
 }
