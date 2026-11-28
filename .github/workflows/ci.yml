@@ -1,0 +1,151 @@
+name: SLMScope CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
+
+    runs-on: ${{ matrix.os }}
+
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        os:
+          - windows-latest
+          - ubuntu-latest
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: SDK information
+        run: dotnet --info
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build without warnings
+        run: dotnet build --configuration Release --no-restore -warnaserror
+
+      - name: Run automated tests
+        run: dotnet test --configuration Release --no-build --no-restore
+
+      - name: Verify recorded evidence integrity
+        run: ./scripts/verify-evidence.ps1
+
+      - name: Replay baseline QNX experiment
+        run: |
+          dotnet run `
+            --project src/SlmScope.Cli `
+            --configuration Release `
+            --no-build `
+            -- analyze `
+            evidence/slm-managed-001/slm.cfg `
+            --events evidence/slm-managed-001/runtime-events.jsonl `
+            --what-if database=1000 `
+            --json artifacts/ci-baseline.json `
+            --html artifacts/ci-baseline.html
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Baseline replay failed."
+          }
+
+      - name: Replay second QNX experiment
+        run: |
+          dotnet run `
+            --project src/SlmScope.Cli `
+            --configuration Release `
+            --no-build `
+            -- analyze `
+            evidence/slm-managed-002/slm.cfg `
+            --events evidence/slm-managed-002/runtime-events.jsonl `
+            --json artifacts/ci-validation.json
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Validation replay failed."
+          }
+
+      - name: Verify experiment results
+        run: |
+          $baseline = Get-Content artifacts/ci-baseline.json -Raw |
+              ConvertFrom-Json
+
+          $validation = Get-Content artifacts/ci-validation.json -Raw |
+              ConvertFrom-Json
+
+          if ($baseline.readiness.satisfiedCount -ne 2) {
+              throw "Unexpected baseline readiness result."
+          }
+
+          if ($validation.readiness.satisfiedCount -ne 2) {
+              throw "Unexpected validation readiness result."
+          }
+
+          if ($baseline.whatIf.status -ne "Predicted") {
+              throw "What-if prediction unavailable."
+          }
+
+          if ($baseline.timing.status -ne "Complete" -or
+              $validation.timing.status -ne "Complete") {
+              throw "Timing analysis is incomplete."
+          }
+
+          $baselineError = [Math]::Abs(
+              $baseline.timing.observedMakespanMs - 2670.241133
+          )
+
+          $predictionError = [Math]::Abs(
+              $baseline.whatIf.predictedMakespanMs - 2168.833479
+          )
+
+          $validationError = [Math]::Abs(
+              $validation.timing.observedMakespanMs - 2084.429686
+          )
+
+          if ($baselineError -gt 0.001) {
+              throw "Baseline timing regression."
+          }
+
+          if ($predictionError -gt 0.001) {
+              throw "What-if timing regression."
+          }
+
+          if ($validationError -gt 0.001) {
+              throw "Validation timing regression."
+          }
+
+          if (-not (Test-Path artifacts/ci-baseline.html)) {
+              throw "Standalone HTML report was not generated."
+          }
+
+          Write-Host "PASS: Baseline evidence replay"
+          Write-Host "PASS: Validation evidence replay"
+          Write-Host "PASS: What-if prediction regression"
+          Write-Host "PASS: Standalone HTML generation"
