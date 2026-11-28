@@ -4,7 +4,7 @@ using SlmScope.Core.Parsing;
 using SlmScope.Core.Reporting;
 using SlmScope.Core.Runtime;
 
-const string version = "0.4.0";
+const string version = "0.5.0";
 
 Console.WriteLine($"SLMScope v{version}");
 Console.WriteLine("QNX SLM Configuration and Readiness Analyzer");
@@ -72,19 +72,17 @@ try
     var analyzer = new SlmGraphAnalyzer();
     var result = analyzer.Analyze(configuration);
 
-    Console.WriteLine("CONFIGURATION SUMMARY");
-    Console.WriteLine(new string('-', 60));
+    PrintSection("CONFIGURATION SUMMARY");
 
     Console.WriteLine($"Components   : {result.ComponentCount}");
     Console.WriteLine($"Dependencies : {result.DependencyCount}");
     Console.WriteLine($"Diagnostics  : {result.Diagnostics.Count}");
+
     Console.WriteLine(
         $"Status       : {(result.IsValid ? "VALID" : "INVALID")}"
     );
 
-    Console.WriteLine();
-    Console.WriteLine("DIAGNOSTICS");
-    Console.WriteLine(new string('-', 60));
+    PrintSection("DIAGNOSTICS");
 
     if (result.Diagnostics.Count == 0)
     {
@@ -101,14 +99,15 @@ try
         }
     }
 
-    Console.WriteLine();
-    Console.WriteLine("COMPONENTS");
-    Console.WriteLine(new string('-', 60));
+    PrintSection("COMPONENTS");
 
     foreach (var component in configuration.Components)
     {
         Console.WriteLine($"Component: {component.Name}");
-        Console.WriteLine($"  Command: {component.Command ?? "-"}");
+
+        Console.WriteLine(
+            $"  Command: {component.Command ?? "-"}"
+        );
 
         Console.WriteLine(
             $"  Wait mode: " +
@@ -135,8 +134,7 @@ try
 
     if (result.IsValid)
     {
-        Console.WriteLine("VALID TOPOLOGICAL ORDER");
-        Console.WriteLine(new string('-', 60));
+        PrintSection("VALID TOPOLOGICAL ORDER");
 
         for (var index = 0;
              index < result.StartupOrder.Count;
@@ -148,6 +146,7 @@ try
         }
 
         Console.WriteLine();
+
         Console.WriteLine(
             "Note: This is one valid dependency order, " +
             "not an observed runtime startup sequence."
@@ -155,11 +154,71 @@ try
     }
 
     ReadinessAnalysisResult? readiness = null;
+    EvidenceProvenance? provenance = null;
 
     if (eventsPath is not null && result.IsValid)
     {
         var evidenceParser = new RuntimeEvidenceParser();
         var evidence = evidenceParser.Parse(eventsPath);
+
+        provenance = evidence.Provenance;
+
+        PrintSection("EVIDENCE PROVENANCE");
+
+        Console.WriteLine(
+            $"Schema version : {provenance?.SchemaVersion ?? "legacy"}"
+        );
+
+        Console.WriteLine(
+            $"Run ID         : {provenance?.RunId ?? "unknown"}"
+        );
+
+        Console.WriteLine(
+            $"Source         : {provenance?.Source ?? "unknown"}"
+        );
+
+        Console.WriteLine(
+            $"Clock          : {provenance?.Clock ?? "unknown"}"
+        );
+
+        Console.WriteLine(
+            $"Status         : {provenance?.Status ?? "unknown"}"
+        );
+
+        Console.WriteLine();
+
+        Console.WriteLine(
+            "Metadata consistency does not prove evidence authenticity."
+        );
+
+        if (provenance?.Source == "synthetic-fixture")
+        {
+            Console.WriteLine(
+                "NOTICE: Synthetic test data, not a QNX measurement."
+            );
+        }
+
+        if (provenance?.Source == "qnx-native-simulator")
+        {
+            Console.WriteLine(
+                "Source label: QNX native service simulator."
+            );
+
+            Console.WriteLine(
+                "SLM-managed execution is not established by this label."
+            );
+        }
+
+        if (provenance?.IsConsistent != true)
+        {
+            Console.WriteLine(
+                "WARNING: Evidence has no consistent run identity."
+            );
+
+            Console.WriteLine(
+                "Readiness comparisons will be marked indeterminate."
+            );
+        }
 
         var readinessAnalyzer = new ReadinessAnalyzer();
 
@@ -168,9 +227,24 @@ try
             evidence
         );
 
-        Console.WriteLine();
-        Console.WriteLine("OBSERVED SERVICE TIMINGS");
-        Console.WriteLine(new string('-', 60));
+        if (provenance?.IsConsistent != true)
+        {
+            readiness = readiness with
+            {
+                Constraints = readiness.Constraints
+                    .Select(constraint => constraint with
+                    {
+                        Status = ConstraintStatus.Indeterminate,
+                        GapMs = null,
+                        ReasonCode = "UNVERIFIED_PROVENANCE",
+                        Explanation =
+                            "A common run identity could not be established."
+                    })
+                    .ToArray()
+            };
+        }
+
+        PrintSection("OBSERVED SERVICE TIMINGS");
 
         foreach (var service in readiness.Services)
         {
@@ -183,9 +257,14 @@ try
             );
         }
 
-        Console.WriteLine();
-        Console.WriteLine("READINESS CONSTRAINTS");
-        Console.WriteLine(new string('-', 60));
+        if (provenance?.IsConsistent != true)
+        {
+            Console.WriteLine(
+                "WARNING: Service timing values are unverified."
+            );
+        }
+
+        PrintSection("READINESS CONSTRAINTS");
 
         foreach (var constraint in readiness.Constraints)
         {
@@ -213,9 +292,7 @@ try
             );
         }
 
-        Console.WriteLine();
-        Console.WriteLine("READINESS SUMMARY");
-        Console.WriteLine(new string('-', 60));
+        PrintSection("READINESS SUMMARY");
 
         Console.WriteLine(
             $"Satisfied     : {readiness.SatisfiedCount}"
@@ -230,14 +307,14 @@ try
         );
 
         Console.WriteLine();
+
         Console.WriteLine(
             "Evidence must originate from one run and " +
             "one monotonic clock domain."
         );
 
         Console.WriteLine(
-            "Application readiness is not equivalent to " +
-            "SLM activation."
+            "Application readiness is not equivalent to SLM activation."
         );
 
         Console.WriteLine(
@@ -256,29 +333,34 @@ try
 
     if (jsonOutputPath is not null)
     {
+        var analysisType = readiness is null
+            ? "static-dependency-analysis"
+            : provenance?.IsConsistent != true
+                ? "unverified-readiness-analysis"
+                : provenance.Source == "synthetic-fixture"
+                    ? "synthetic-readiness-analysis"
+                    : "observed-readiness-analysis";
+
         var report = new SlmReport(
-            SchemaVersion: "1.1",
+            SchemaVersion: "1.2",
             ToolVersion: version,
             GeneratedAtUtc: DateTimeOffset.UtcNow,
             SourceFile: Path.GetFileName(configurationPath),
-            AnalysisType: readiness is null
-                ? "static-dependency-analysis"
-                : "observed-readiness-analysis",
+            AnalysisType: analysisType,
             Configuration: configuration,
             Analysis: result,
             Readiness: readiness,
             EvidenceSource: eventsPath is null
                 ? null
-                : Path.GetFileName(eventsPath)
+                : Path.GetFileName(eventsPath),
+            Provenance: provenance
         );
 
         var writer = new JsonReportWriter();
 
         writer.Write(report, jsonOutputPath);
 
-        Console.WriteLine();
-        Console.WriteLine("JSON REPORT");
-        Console.WriteLine(new string('-', 60));
+        PrintSection("JSON REPORT");
 
         Console.WriteLine(
             $"Saved to: {Path.GetFullPath(jsonOutputPath)}"
@@ -301,7 +383,8 @@ try
             return 3;
         }
 
-        if (readiness.IndeterminateCount > 0)
+        if (readiness.IndeterminateCount > 0 ||
+            provenance?.IsConsistent != true)
         {
             Console.WriteLine("READINESS ANALYSIS INCOMPLETE");
             return 4;
@@ -315,7 +398,15 @@ try
 catch (Exception exception)
 {
     Console.Error.WriteLine($"Error: {exception.Message}");
+
     return 1;
+}
+
+static void PrintSection(string title)
+{
+    Console.WriteLine();
+    Console.WriteLine(title);
+    Console.WriteLine(new string('-', 60));
 }
 
 static void PrintUsage()

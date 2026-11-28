@@ -5,7 +5,10 @@ public sealed record RuntimeEvent(
     string Event,
     long TimestampNs,
     string Clock,
-    long Pid
+    long Pid,
+    string? SchemaVersion = null,
+    string? RunId = null,
+    string? Source = null
 );
 
 public sealed record ServiceTiming(
@@ -25,7 +28,20 @@ public sealed record ServiceTiming(
     public bool IsComplete => StartupDurationMs.HasValue;
 }
 
+public sealed record EvidenceProvenance(
+    string? SchemaVersion,
+    string? RunId,
+    string? Source,
+    string Clock,
+    string Status
+)
+{
+    public bool IsConsistent =>
+        Status == "MetadataConsistent";
+}
+
 public sealed record RuntimeEvidence(
     IReadOnlyList<RuntimeEvent> Events,
-    IReadOnlyList<ServiceTiming> Services
+    IReadOnlyList<ServiceTiming> Services,
+    EvidenceProvenance? Provenance = null
 );

@@ -39,10 +39,11 @@ public sealed class RuntimeEvidenceParser
 
             try
             {
-                runtimeEvent = JsonSerializer.Deserialize<RuntimeEvent>(
-                    line,
-                    Options
-                );
+                runtimeEvent =
+                    JsonSerializer.Deserialize<RuntimeEvent>(
+                        line,
+                        Options
+                    );
             }
             catch (JsonException exception)
             {
@@ -70,6 +71,8 @@ public sealed class RuntimeEvidenceParser
                 "The runtime evidence file contains no events."
             );
         }
+
+        var provenance = ValidateProvenance(events);
 
         var services = events
             .GroupBy(runtimeEvent => new
@@ -126,7 +129,126 @@ public sealed class RuntimeEvidenceParser
                 service.StartedAtNs ?? long.MaxValue)
             .ToList();
 
-        return new RuntimeEvidence(events, services);
+        return new RuntimeEvidence(
+            events,
+            services,
+            provenance
+        );
+    }
+
+    private static EvidenceProvenance ValidateProvenance(
+        IReadOnlyList<RuntimeEvent> events)
+    {
+        var legacyCount = events.Count(item =>
+            item.SchemaVersion is null &&
+            item.RunId is null &&
+            item.Source is null
+        );
+
+        if (legacyCount == events.Count)
+        {
+            return new EvidenceProvenance(
+                SchemaVersion: null,
+                RunId: null,
+                Source: null,
+                Clock: "CLOCK_MONOTONIC",
+                Status: "LegacyUnverified"
+            );
+        }
+
+        if (legacyCount > 0)
+        {
+            throw new FormatException(
+                "Legacy and versioned runtime events " +
+                "cannot be mixed."
+            );
+        }
+
+        foreach (var runtimeEvent in events)
+        {
+            if (string.IsNullOrWhiteSpace(
+                    runtimeEvent.SchemaVersion) ||
+                string.IsNullOrWhiteSpace(
+                    runtimeEvent.RunId) ||
+                string.IsNullOrWhiteSpace(
+                    runtimeEvent.Source))
+            {
+                throw new FormatException(
+                    "Runtime event provenance metadata is incomplete."
+                );
+            }
+
+            if (runtimeEvent.SchemaVersion != "1.1")
+            {
+                throw new FormatException(
+                    $"Unsupported runtime schema version: " +
+                    $"'{runtimeEvent.SchemaVersion}'."
+                );
+            }
+
+            if (!Guid.TryParse(
+                    runtimeEvent.RunId,
+                    out var runId) ||
+                runId == Guid.Empty)
+            {
+                throw new FormatException(
+                    "Runtime event contains an invalid run ID."
+                );
+            }
+
+            if (runtimeEvent.Source is not
+                ("qnx-native-simulator" or "synthetic-fixture"))
+            {
+                throw new FormatException(
+                    $"Unsupported evidence source: " +
+                    $"'{runtimeEvent.Source}'."
+                );
+            }
+        }
+
+        var firstEvent = events[0];
+
+        var expectedRunId = Guid.Parse(
+            firstEvent.RunId!
+        );
+
+        foreach (var runtimeEvent in events)
+        {
+            if (Guid.Parse(runtimeEvent.RunId!) != expectedRunId)
+            {
+                throw new FormatException(
+                    "Runtime evidence contains mixed run IDs."
+                );
+            }
+
+            if (!string.Equals(
+                    runtimeEvent.Source,
+                    firstEvent.Source,
+                    StringComparison.Ordinal))
+            {
+                throw new FormatException(
+                    "Runtime evidence contains mixed sources."
+                );
+            }
+
+            if (!string.Equals(
+                    runtimeEvent.Clock,
+                    firstEvent.Clock,
+                    StringComparison.Ordinal))
+            {
+                throw new FormatException(
+                    "Runtime evidence contains mixed clock types."
+                );
+            }
+        }
+
+        return new EvidenceProvenance(
+            SchemaVersion: firstEvent.SchemaVersion,
+            RunId: expectedRunId.ToString(),
+            Source: firstEvent.Source,
+            Clock: firstEvent.Clock,
+            Status: "MetadataConsistent"
+        );
     }
 
     private static void ValidateEvent(
