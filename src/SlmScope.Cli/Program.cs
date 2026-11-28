@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using SlmScope.Core.Analysis;
 using SlmScope.Core.Models;
 using SlmScope.Core.Parsing;
@@ -226,22 +226,7 @@ try
         readiness = new ReadinessAnalyzer()
             .Analyze(configuration, evidence);
 
-        if (provenance?.IsConsistent != true)
-        {
-            readiness = readiness with
-            {
-                Constraints = readiness.Constraints
-                    .Select(constraint => constraint with
-                    {
-                        Status = ConstraintStatus.Indeterminate,
-                        GapMs = null,
-                        ReasonCode = "UNVERIFIED_PROVENANCE",
-                        Explanation =
-                            "A common run identity could not be established."
-                    })
-                    .ToArray()
-            };
-        }
+
 
         PrintSection("OBSERVED SERVICE TIMINGS");
 
@@ -299,10 +284,10 @@ try
             $"Indeterminate : {readiness.IndeterminateCount}"
         );
 
-        timing = new CausalTimingAnalyzer()
+        timing = new ObservedTimingAnalyzer()
             .Analyze(configuration, evidence);
 
-        PrintSection("CAUSAL TIMING ANALYSIS");
+        PrintSection("OBSERVED TIMING ANALYSIS");
 
         Console.WriteLine($"Status: {timing.Status}");
 

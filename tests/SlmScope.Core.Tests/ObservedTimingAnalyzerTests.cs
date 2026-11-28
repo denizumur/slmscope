@@ -4,9 +4,9 @@ using Xunit;
 
 namespace SlmScope.Core.Tests;
 
-public sealed class CausalTimingAnalyzerTests
+public sealed class ObservedTimingAnalyzerTests
 {
-    private readonly CausalTimingAnalyzer _analyzer = new();
+    private readonly ObservedTimingAnalyzer _analyzer = new();
 
     [Fact]
     public void Analyze_SequentialServices_CalculatesTimeline()

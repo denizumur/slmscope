@@ -2,7 +2,7 @@ using SlmScope.Core.Models;
 
 namespace SlmScope.Core.Analysis;
 
-public sealed class CausalTimingAnalyzer
+public sealed class ObservedTimingAnalyzer
 {
     public TimingAnalysisResult Analyze(
         SlmConfiguration configuration,

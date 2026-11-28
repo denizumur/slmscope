@@ -214,7 +214,7 @@ public sealed class WhatIfAnalyzerTests
             )
         );
 
-        return new CausalTimingAnalyzer()
+        return new ObservedTimingAnalyzer()
             .Analyze(configuration, evidence);
     }
 
