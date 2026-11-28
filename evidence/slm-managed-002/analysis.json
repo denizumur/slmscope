@@ -1,0 +1,177 @@
+{
+  "schemaVersion": "1.4",
+  "toolVersion": "0.8.0",
+  "generatedAtUtc": "2026-11-28T17:20:40.5470659+00:00",
+  "sourceFile": "slm-managed-run-002.xml",
+  "analysisType": "observed-readiness-analysis",
+  "configuration": {
+    "components": [
+      {
+        "name": "database",
+        "command": "/data/home/qnxuser/slmscope-demo-002/svcsim",
+        "dependencies": [],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      },
+      {
+        "name": "backend",
+        "command": "/data/home/qnxuser/slmscope-demo-002/svcsim",
+        "dependencies": [
+          {
+            "componentName": "database",
+            "state": null
+          }
+        ],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      },
+      {
+        "name": "frontend",
+        "command": "/data/home/qnxuser/slmscope-demo-002/svcsim",
+        "dependencies": [
+          {
+            "componentName": "backend",
+            "state": null
+          }
+        ],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      }
+    ]
+  },
+  "analysis": {
+    "componentCount": 3,
+    "dependencyCount": 2,
+    "diagnostics": [],
+    "startupOrder": [
+      "database",
+      "backend",
+      "frontend"
+    ],
+    "isValid": true
+  },
+  "readiness": {
+    "services": [
+      {
+        "component": "database",
+        "pid": 475156,
+        "startedAtNs": 159335646818,
+        "readyAtNs": 160341078663,
+        "startupDurationMs": 1005.431845,
+        "isComplete": true
+      },
+      {
+        "component": "backend",
+        "pid": 479252,
+        "startedAtNs": 160380592328,
+        "readyAtNs": 161183150613,
+        "startupDurationMs": 802.558285,
+        "isComplete": true
+      },
+      {
+        "component": "frontend",
+        "pid": 483348,
+        "startedAtNs": 161213359618,
+        "readyAtNs": 161420076504,
+        "startupDurationMs": 206.716886,
+        "isComplete": true
+      }
+    ],
+    "constraints": [
+      {
+        "prerequisite": "database",
+        "dependent": "backend",
+        "status": "Satisfied",
+        "gapMs": 39.513665,
+        "reasonCode": "PREREQUISITE_READY",
+        "explanation": "The dependent started after the prerequisite reported readiness."
+      },
+      {
+        "prerequisite": "backend",
+        "dependent": "frontend",
+        "status": "Satisfied",
+        "gapMs": 30.209005,
+        "reasonCode": "PREREQUISITE_READY",
+        "explanation": "The dependent started after the prerequisite reported readiness."
+      }
+    ],
+    "satisfiedCount": 2,
+    "violatedCount": 0,
+    "indeterminateCount": 0
+  },
+  "evidenceSource": "slm-managed-events-002.jsonl",
+  "provenance": {
+    "schemaVersion": "1.1",
+    "runId": "0a3b0ca1-84f8-4ac8-a366-3ba4e6143662",
+    "source": "qnx-native-simulator",
+    "clock": "CLOCK_MONOTONIC",
+    "status": "MetadataConsistent",
+    "isConsistent": true
+  },
+  "timing": {
+    "status": "Complete",
+    "originTimestampNs": 159335646818,
+    "observedMakespanMs": 2084.429686,
+    "timeline": [
+      {
+        "component": "database",
+        "pid": 475156,
+        "relativeStartMs": 0,
+        "relativeReadyMs": 1005.431845,
+        "initializationDurationMs": 1005.431845,
+        "allPrerequisitesReadyMs": null,
+        "observedGapMs": null,
+        "latestReadyPrerequisite": null,
+        "status": "RootComponent"
+      },
+      {
+        "component": "backend",
+        "pid": 479252,
+        "relativeStartMs": 1044.94551,
+        "relativeReadyMs": 1847.503795,
+        "initializationDurationMs": 802.558285,
+        "allPrerequisitesReadyMs": 1005.431845,
+        "observedGapMs": 39.513665,
+        "latestReadyPrerequisite": "database",
+        "status": "Complete"
+      },
+      {
+        "component": "frontend",
+        "pid": 483348,
+        "relativeStartMs": 1877.7128,
+        "relativeReadyMs": 2084.429686,
+        "initializationDurationMs": 206.716886,
+        "allPrerequisitesReadyMs": 1847.503795,
+        "observedGapMs": 30.209005,
+        "latestReadyPrerequisite": "backend",
+        "status": "Complete"
+      }
+    ],
+    "longestDependencyPath": {
+      "components": [
+        "database",
+        "backend",
+        "frontend"
+      ],
+      "totalInitializationMs": 2014.7070159999998
+    },
+    "notes": [
+      "Timings represent observed application lifecycle events.",
+      "Observed gaps are not exclusively attributable to SLM.",
+      "Virtual machine timings are not real-time guarantees."
+    ]
+  },
+  "whatIf": null
+}
