@@ -4,7 +4,18 @@ namespace SlmScope.Core.Analysis;
 
 public sealed class SlmGraphAnalyzer
 {
-    public SlmAnalysisResult Analyze(SlmConfiguration configuration)
+    private static readonly HashSet<string> KnownWaitModes =
+        new(StringComparer.Ordinal)
+        {
+            "none",
+            "delay",
+            "pathname",
+            "exits",
+            "blocks"
+        };
+
+    public SlmAnalysisResult Analyze(
+        SlmConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
@@ -21,7 +32,9 @@ public sealed class SlmGraphAnalyzer
 
         foreach (var component in components)
         {
-            if (!componentMap.TryAdd(component.Name, component))
+            if (!componentMap.TryAdd(
+                component.Name,
+                component))
             {
                 diagnostics.Add(new SlmDiagnostic(
                     "SLM001",
@@ -29,13 +42,16 @@ public sealed class SlmGraphAnalyzer
                     $"Duplicate component name: '{component.Name}'."
                 ));
             }
+
+            ValidateWaitMode(component, diagnostics);
         }
 
         foreach (var component in components)
         {
             foreach (var dependency in component.Dependencies)
             {
-                if (!componentMap.ContainsKey(dependency.ComponentName))
+                if (!componentMap.ContainsKey(
+                    dependency.ComponentName))
                 {
                     diagnostics.Add(new SlmDiagnostic(
                         "SLM002",
@@ -50,7 +66,8 @@ public sealed class SlmGraphAnalyzer
         var startupOrder = new List<string>();
 
         if (!diagnostics.Any(
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
+            diagnostic =>
+                diagnostic.Severity == DiagnosticSeverity.Error))
         {
             startupOrder = CalculateStartupOrder(
                 componentMap,
@@ -64,6 +81,43 @@ public sealed class SlmGraphAnalyzer
             diagnostics,
             startupOrder
         );
+    }
+
+    private static void ValidateWaitMode(
+        SlmComponent component,
+        List<SlmDiagnostic> diagnostics)
+    {
+        var mode = component.WaitFor?.Mode;
+
+        if (mode is null)
+        {
+            return;
+        }
+
+        if (mode == "exit")
+        {
+            diagnostics.Add(new SlmDiagnostic(
+                "SLM004",
+                DiagnosticSeverity.Warning,
+                $"Component '{component.Name}' uses wait mode " +
+                "'exit'. Its equivalence to the documented " +
+                "'exits' mode has not been established. " +
+                "The original value is preserved."
+            ));
+
+            return;
+        }
+
+        if (!KnownWaitModes.Contains(mode))
+        {
+            diagnostics.Add(new SlmDiagnostic(
+                "SLM005",
+                DiagnosticSeverity.Warning,
+                $"Component '{component.Name}' uses " +
+                $"unrecognized wait mode '{mode}'. " +
+                "Its runtime semantics are not modeled."
+            ));
+        }
     }
 
     private static List<string> CalculateStartupOrder(
@@ -127,7 +181,10 @@ public sealed class SlmGraphAnalyzer
             var blockedComponents = inDegree
                 .Where(entry => entry.Value > 0)
                 .Select(entry => entry.Key)
-                .OrderBy(name => name, StringComparer.Ordinal);
+                .OrderBy(
+                    name => name,
+                    StringComparer.Ordinal
+                );
 
             diagnostics.Add(new SlmDiagnostic(
                 "SLM003",
