@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml;
 using SlmScope.Core.Models;
 
@@ -5,6 +6,27 @@ namespace SlmScope.Core.Parsing;
 
 public sealed class SlmConfigurationParser
 {
+    private static readonly HashSet<string> KnownUnmodeledElements =
+        new(StringComparer.Ordinal)
+        {
+            "ability",
+            "args",
+            "cd",
+            "debug",
+            "envvar",
+            "groups",
+            "priority",
+            "rlimit",
+            "runmask",
+            "stderr",
+            "stdin",
+            "stdout",
+            "stop",
+            "tty",
+            "type",
+            "user"
+        };
+
     public SlmConfiguration Parse(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -24,17 +46,58 @@ public sealed class SlmConfigurationParser
             XmlResolver = null
         };
 
+        reader.MoveToContent();
+
+        if (reader.NodeType != XmlNodeType.Element ||
+            !HasName(reader.Name, "system"))
+        {
+            throw new FormatException(
+                "Expected an SLM system root element."
+            );
+        }
+
         var components = new List<SlmComponent>();
 
         while (reader.Read())
         {
-            if (reader.NodeType == XmlNodeType.Element &&
-                HasName(reader.Name, "component"))
+            if (reader.NodeType != XmlNodeType.Element)
             {
-                using var componentReader = reader.ReadSubtree();
-
-                components.Add(ParseComponent(componentReader));
+                continue;
             }
+
+            if (reader.Depth != 1)
+            {
+                throw new FormatException(
+                    $"Unexpected nested element '{reader.Name}'."
+                );
+            }
+
+            if (HasName(reader.Name, "component"))
+            {
+                using var subtree = reader.ReadSubtree();
+
+                components.Add(ParseComponent(subtree));
+            }
+            else if (HasName(reader.Name, "module"))
+            {
+                throw new FormatException(
+                    "SLM modules and wildcard membership " +
+                    "are not supported by this version."
+                );
+            }
+            else
+            {
+                throw new FormatException(
+                    $"Unsupported SLM system element '{reader.Name}'."
+                );
+            }
+        }
+
+        if (components.Count == 0)
+        {
+            throw new FormatException(
+                "The SLM configuration contains no components."
+            );
         }
 
         return new SlmConfiguration(components);
@@ -44,7 +107,7 @@ public sealed class SlmConfigurationParser
     {
         reader.Read();
 
-        var name = reader.GetAttribute("name");
+        var name = reader.GetAttribute("name")?.Trim();
 
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -55,7 +118,6 @@ public sealed class SlmConfigurationParser
 
         string? command = null;
         string? repairMode = null;
-
         SlmWaitFor? waitFor = null;
 
         var dependencies = new List<SlmDependency>();
@@ -68,35 +130,100 @@ public sealed class SlmConfigurationParser
                 continue;
             }
 
-            if (HasName(reader.Name, "command"))
-            {
-                command = ReadElementValue(reader);
-            }
-            else if (HasName(reader.Name, "depend"))
-            {
-                var state = reader.GetAttribute("state");
-                var dependencyName = ReadElementValue(reader);
+            var elementName = NormalizeName(reader.Name);
 
-                dependencies.Add(
-                    new SlmDependency(dependencyName, state)
-                );
-            }
-            else if (HasName(reader.Name, "waitfor"))
+            switch (elementName)
             {
-                var mode = reader.GetAttribute("wait") ?? "none";
-                var pollTime = reader.GetAttribute("polltime");
-                var value = ReadElementValue(reader);
+                case "command":
+                    if (command is not null)
+                    {
+                        throw new FormatException(
+                            $"Component '{name}' contains " +
+                            "multiple command elements."
+                        );
+                    }
 
-                waitFor = new SlmWaitFor(
-                    mode,
-                    value,
-                    pollTime
-                );
+                    command = ReadElementValue(reader);
+                    break;
+
+                case "depend":
+                    var state = reader.GetAttribute("state");
+                    var dependencyName = ReadElementValue(reader);
+
+                    if (string.IsNullOrWhiteSpace(dependencyName))
+                    {
+                        throw new FormatException(
+                            $"Component '{name}' contains " +
+                            "an empty dependency reference."
+                        );
+                    }
+
+                    dependencies.Add(
+                        new SlmDependency(
+                            dependencyName,
+                            state
+                        )
+                    );
+
+                    break;
+
+                case "waitfor":
+                    if (waitFor is not null)
+                    {
+                        throw new FormatException(
+                            $"Component '{name}' contains " +
+                            "multiple waitfor elements."
+                        );
+                    }
+
+                    var mode =
+                        reader.GetAttribute("wait") ?? "none";
+
+                    var pollTime =
+                        reader.GetAttribute("polltime");
+
+                    var value = ReadElementValue(reader);
+
+                    waitFor = new SlmWaitFor(
+                        mode,
+                        value,
+                        pollTime
+                    );
+
+                    break;
+
+                case "repair":
+                    if (repairMode is not null)
+                    {
+                        throw new FormatException(
+                            $"Component '{name}' contains " +
+                            "multiple repair elements."
+                        );
+                    }
+
+                    repairMode = ReadElementValue(reader);
+                    break;
+
+                default:
+                    if (!KnownUnmodeledElements.Contains(
+                            elementName))
+                    {
+                        throw new FormatException(
+                            $"Component '{name}' contains " +
+                            $"unsupported element '{reader.Name}'."
+                        );
+                    }
+
+                    SkipElement(reader);
+                    break;
             }
-            else if (HasName(reader.Name, "repair"))
-            {
-                repairMode = ReadElementValue(reader);
-            }
+        }
+
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            throw new FormatException(
+                $"Component '{name}' is missing its command."
+            );
         }
 
         return new SlmComponent(
@@ -112,14 +239,23 @@ public sealed class SlmConfigurationParser
     {
         using var subtree = reader.ReadSubtree();
 
-        var value = new System.Text.StringBuilder();
+        var value = new StringBuilder();
 
         while (subtree.Read())
         {
-            if (subtree.NodeType == XmlNodeType.Text ||
-                subtree.NodeType == XmlNodeType.CDATA ||
-                subtree.NodeType == XmlNodeType.SignificantWhitespace ||
-                subtree.NodeType == XmlNodeType.Whitespace)
+            if (subtree.NodeType == XmlNodeType.Element &&
+                subtree.Depth > 0)
+            {
+                throw new FormatException(
+                    $"Unexpected nested element '{subtree.Name}'."
+                );
+            }
+
+            if (subtree.NodeType is
+                XmlNodeType.Text or
+                XmlNodeType.CDATA or
+                XmlNodeType.SignificantWhitespace or
+                XmlNodeType.Whitespace)
             {
                 value.Append(subtree.Value);
             }
@@ -128,9 +264,29 @@ public sealed class SlmConfigurationParser
         return value.ToString().Trim();
     }
 
-    private static bool HasName(string actualName, string expectedName)
+    private static void SkipElement(XmlReader reader)
     {
-        return actualName == expectedName ||
-               actualName == $"SLM:{expectedName}";
+        using var subtree = reader.ReadSubtree();
+
+        while (subtree.Read())
+        {
+        }
+    }
+
+    private static string NormalizeName(string name)
+    {
+        return name.StartsWith(
+            "SLM:",
+            StringComparison.Ordinal
+        )
+            ? name[4..]
+            : name;
+    }
+
+    private static bool HasName(
+        string actualName,
+        string expectedName)
+    {
+        return NormalizeName(actualName) == expectedName;
     }
 }
