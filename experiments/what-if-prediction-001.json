@@ -1,0 +1,224 @@
+{
+  "schemaVersion": "1.4",
+  "toolVersion": "0.8.0",
+  "generatedAtUtc": "2026-11-28T17:08:55.1661335+00:00",
+  "sourceFile": "slm.cfg",
+  "analysisType": "observed-readiness-analysis",
+  "configuration": {
+    "components": [
+      {
+        "name": "database",
+        "command": "/data/home/qnxuser/slmscope-demo-001/svcsim",
+        "dependencies": [],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      },
+      {
+        "name": "backend",
+        "command": "/data/home/qnxuser/slmscope-demo-001/svcsim",
+        "dependencies": [
+          {
+            "componentName": "database",
+            "state": null
+          }
+        ],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      },
+      {
+        "name": "frontend",
+        "command": "/data/home/qnxuser/slmscope-demo-001/svcsim",
+        "dependencies": [
+          {
+            "componentName": "backend",
+            "state": null
+          }
+        ],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      }
+    ]
+  },
+  "analysis": {
+    "componentCount": 3,
+    "dependencyCount": 2,
+    "diagnostics": [],
+    "startupOrder": [
+      "database",
+      "backend",
+      "frontend"
+    ],
+    "isValid": true
+  },
+  "readiness": {
+    "services": [
+      {
+        "component": "database",
+        "pid": 614420,
+        "startedAtNs": 735244225567,
+        "readyAtNs": 736745633221,
+        "startupDurationMs": 1501.407654,
+        "isComplete": true
+      },
+      {
+        "component": "backend",
+        "pid": 618516,
+        "startedAtNs": 736872509279,
+        "readyAtNs": 737692654076,
+        "startupDurationMs": 820.144797,
+        "isComplete": true
+      },
+      {
+        "component": "frontend",
+        "pid": 622612,
+        "startedAtNs": 737713779500,
+        "readyAtNs": 737914466700,
+        "startupDurationMs": 200.6872,
+        "isComplete": true
+      }
+    ],
+    "constraints": [
+      {
+        "prerequisite": "database",
+        "dependent": "backend",
+        "status": "Satisfied",
+        "gapMs": 126.876058,
+        "reasonCode": "PREREQUISITE_READY",
+        "explanation": "The dependent started after the prerequisite reported readiness."
+      },
+      {
+        "prerequisite": "backend",
+        "dependent": "frontend",
+        "status": "Satisfied",
+        "gapMs": 21.125424,
+        "reasonCode": "PREREQUISITE_READY",
+        "explanation": "The dependent started after the prerequisite reported readiness."
+      }
+    ],
+    "satisfiedCount": 2,
+    "violatedCount": 0,
+    "indeterminateCount": 0
+  },
+  "evidenceSource": "runtime-events.jsonl",
+  "provenance": {
+    "schemaVersion": "1.1",
+    "runId": "650503ae-d989-40bd-aebe-638eda838767",
+    "source": "qnx-native-simulator",
+    "clock": "CLOCK_MONOTONIC",
+    "status": "MetadataConsistent",
+    "isConsistent": true
+  },
+  "timing": {
+    "status": "Complete",
+    "originTimestampNs": 735244225567,
+    "observedMakespanMs": 2670.241133,
+    "timeline": [
+      {
+        "component": "database",
+        "pid": 614420,
+        "relativeStartMs": 0,
+        "relativeReadyMs": 1501.407654,
+        "initializationDurationMs": 1501.407654,
+        "allPrerequisitesReadyMs": null,
+        "observedGapMs": null,
+        "latestReadyPrerequisite": null,
+        "status": "RootComponent"
+      },
+      {
+        "component": "backend",
+        "pid": 618516,
+        "relativeStartMs": 1628.283712,
+        "relativeReadyMs": 2448.428509,
+        "initializationDurationMs": 820.144797,
+        "allPrerequisitesReadyMs": 1501.407654,
+        "observedGapMs": 126.876058,
+        "latestReadyPrerequisite": "database",
+        "status": "Complete"
+      },
+      {
+        "component": "frontend",
+        "pid": 622612,
+        "relativeStartMs": 2469.553933,
+        "relativeReadyMs": 2670.241133,
+        "initializationDurationMs": 200.6872,
+        "allPrerequisitesReadyMs": 2448.428509,
+        "observedGapMs": 21.125424,
+        "latestReadyPrerequisite": "backend",
+        "status": "Complete"
+      }
+    ],
+    "longestDependencyPath": {
+      "components": [
+        "database",
+        "backend",
+        "frontend"
+      ],
+      "totalInitializationMs": 2522.239651
+    },
+    "notes": [
+      "Timings represent observed application lifecycle events.",
+      "Observed gaps are not exclusively attributable to SLM.",
+      "Virtual machine timings are not real-time guarantees."
+    ]
+  },
+  "whatIf": {
+    "status": "Predicted",
+    "scenario": {
+      "component": "database",
+      "initializationMs": 1000
+    },
+    "observedMakespanMs": 2670.241133,
+    "baselineModelMakespanMs": 2670.241133,
+    "predictedMakespanMs": 2168.8334790000004,
+    "estimatedReductionMs": 501.40765399999964,
+    "estimatedReductionPercent": 18.77761704002631,
+    "timeline": [
+      {
+        "component": "database",
+        "predictedStartMs": 0,
+        "predictedReadyMs": 1000,
+        "initializationMs": 1000,
+        "observedGapAssumptionMs": 0,
+        "isModified": true
+      },
+      {
+        "component": "backend",
+        "predictedStartMs": 1126.876058,
+        "predictedReadyMs": 1947.0208550000002,
+        "initializationMs": 820.144797,
+        "observedGapAssumptionMs": 126.876058,
+        "isModified": false
+      },
+      {
+        "component": "frontend",
+        "predictedStartMs": 1968.1462790000003,
+        "predictedReadyMs": 2168.8334790000004,
+        "initializationMs": 200.6872,
+        "observedGapAssumptionMs": 21.125424,
+        "isModified": false
+      }
+    ],
+    "assumptions": [
+      "This is a hypothetical model, not a runtime measurement.",
+      "Only the selected component initialization duration changes.",
+      "Other measured initialization durations remain constant.",
+      "Observed prerequisite gaps remain constant.",
+      "Root component start offsets remain unchanged.",
+      "All modeled dependencies require application readiness.",
+      "Resource contention and scheduling changes are not modeled.",
+      "The prediction does not establish real-time guarantees."
+    ]
+  }
+}
