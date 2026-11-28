@@ -1,0 +1,6 @@
+{"schemaVersion":"1.1","runId":"650503ae-d989-40bd-aebe-638eda838767","source":"qnx-native-simulator","component":"database","event":"started","timestampNs":735244225567,"clock":"CLOCK_MONOTONIC","pid":614420}
+{"schemaVersion":"1.1","runId":"650503ae-d989-40bd-aebe-638eda838767","source":"qnx-native-simulator","component":"database","event":"ready","timestampNs":736745633221,"clock":"CLOCK_MONOTONIC","pid":614420}
+{"schemaVersion":"1.1","runId":"650503ae-d989-40bd-aebe-638eda838767","source":"qnx-native-simulator","component":"backend","event":"started","timestampNs":736872509279,"clock":"CLOCK_MONOTONIC","pid":618516}
+{"schemaVersion":"1.1","runId":"650503ae-d989-40bd-aebe-638eda838767","source":"qnx-native-simulator","component":"backend","event":"ready","timestampNs":737692654076,"clock":"CLOCK_MONOTONIC","pid":618516}
+{"schemaVersion":"1.1","runId":"650503ae-d989-40bd-aebe-638eda838767","source":"qnx-native-simulator","component":"frontend","event":"started","timestampNs":737713779500,"clock":"CLOCK_MONOTONIC","pid":622612}
+{"schemaVersion":"1.1","runId":"650503ae-d989-40bd-aebe-638eda838767","source":"qnx-native-simulator","component":"frontend","event":"ready","timestampNs":737914466700,"clock":"CLOCK_MONOTONIC","pid":622612}
