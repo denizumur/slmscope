@@ -97,4 +97,3 @@ not exact SLM activation timestamps.
 Virtual machine timings must not be interpreted as
 
 real-time performance guarantees.
-

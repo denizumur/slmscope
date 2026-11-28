@@ -1,0 +1,8 @@
+* text=auto
+
+# Preserve original evidence bytes for checksum verification.
+evidence/**/runtime-events.jsonl -text
+evidence/**/slm.cfg -text
+evidence/**/analysis.json -text
+evidence/**/manifest.json -text
+evidence/**/SHA256SUMS.txt -text
