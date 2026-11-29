@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0",
+  "experiment": "controlled-application-readiness-observation",
+  "createdOn": "2026-11-29",
+  "status": "planned",
+  "objective": "Evaluate SLMScope's application readiness analysis using isolated native QNX example processes.",
+  "environment": {
+    "operatingSystem": "QNX OS 8.0.0",
+    "architecture": "x86_64",
+    "virtualization": "Oracle VirtualBox",
+    "clock": "CLOCK_MONOTONIC"
+  },
+  "hypotheses": [
+    "Application start and application readiness are distinct lifecycle events.",
+    "SLM wait conditions influence the observed launch relationship between dependent example processes.",
+    "SLMScope can classify recorded application readiness relationships using its existing analysis engine."
+  ],
+  "acceptanceCriteria": [
+    "Use only dedicated example components.",
+    "Preserve the original system SLM configuration.",
+    "Collect actual lifecycle events with consistent run metadata.",
+    "Analyze the recordings without changing the .NET analysis engine.",
+    "Archive configuration, runtime events, analysis and checksums.",
+    "Report actual observations even when they differ from expectations."
+  ],
+  "timeBudgetMinutes": 240,
+  "fallback": {
+    "source": "synthetic-fixture",
+    "label": "Synthetic demonstration, not a measured QNX run"
+  },
+  "limitations": [
+    "Application readiness is not equivalent to SLM activation.",
+    "Virtual machine timings do not establish real-time guarantees.",
+    "Results apply only to the controlled example applications."
+  ]
+}
