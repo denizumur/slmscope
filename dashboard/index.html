@@ -1219,5 +1219,478 @@
     );
 </script>
 
+<style id="slmscope-v2-styles">
+    .verdict-panel {
+        position: relative;
+        padding: 25px;
+        margin: 20px 0;
+        border: 1px solid var(--border);
+        border-left: 5px solid var(--accent);
+        border-radius: 12px;
+        background: linear-gradient(120deg, #172337, #111a29);
+    }
+
+    .verdict-panel[data-state="satisfied"] {
+        border-left-color: var(--green);
+    }
+
+    .verdict-panel[data-state="violated"] {
+        border-left-color: var(--red);
+    }
+
+    .verdict-panel[data-state="indeterminate"] {
+        border-left-color: var(--yellow);
+    }
+
+    .verdict-title {
+        font-size: 24px;
+        line-height: 1.4;
+        font-weight: 700;
+        margin: 12px 0 8px;
+    }
+
+    .verdict-description {
+        color: var(--muted);
+        margin-bottom: 0;
+    }
+
+    .source-label {
+        display: inline-block;
+        padding: 5px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+
+    .source-observed {
+        color: var(--accent);
+        background: #102c40;
+    }
+
+    .source-synthetic {
+        color: var(--yellow);
+        background: #382c18;
+    }
+
+    .source-static {
+        color: var(--muted);
+        background: #172337;
+    }
+
+    .source-legacy {
+        color: var(--yellow);
+        background: #382c18;
+    }
+
+    .timeline-axis {
+        display: grid;
+        grid-template-columns: 140px minmax(180px, 1fr) 110px;
+        gap: 12px;
+        margin: 22px 0 8px;
+    }
+
+    .axis-ticks {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 11px;
+        font-family: Consolas, monospace;
+    }
+
+    .track {
+        background-color: #0a121f;
+        background-image: linear-gradient(
+            to right,
+            #253247 1px,
+            transparent 1px
+        );
+        background-size: 25% 100%;
+    }
+
+    .ready-marker {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 3px;
+        background: #edf2f7;
+        border-radius: 2px;
+        transform: translateX(-50%);
+    }
+
+    .timeline-secondary {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 3px;
+    }
+
+    .path-highlight {
+        margin-top: 18px;
+        padding: 15px;
+        background: #0e2030;
+        border: 1px solid #20445c;
+        border-radius: 8px;
+        color: var(--accent);
+    }
+
+    .metric {
+        transition: border-color 120ms ease;
+    }
+
+    .metric:hover {
+        border-color: var(--accent);
+    }
+
+    .graph-node:focus rect {
+        stroke: var(--accent);
+        stroke-width: 3;
+    }
+
+    @media (max-width: 650px) {
+        .timeline-axis {
+            grid-template-columns: 85px minmax(90px, 1fr) 75px;
+            gap: 6px;
+        }
+
+        .axis-ticks {
+            font-size: 9px;
+        }
+
+        .verdict-title {
+            font-size: 19px;
+        }
+    }
+</style>
+
+<script id="slmscope-v2-script">
+    "use strict";
+
+    (() => {
+        const originalRenderReport = renderReport;
+        const originalRenderConstraints = renderConstraints;
+
+        function renderVerdict(report) {
+            document.getElementById("analysis-verdict")?.remove();
+
+            const panel = element("section", null, "verdict-panel");
+            panel.id = "analysis-verdict";
+
+            const synthetic =
+                report.provenance?.source === "synthetic-fixture";
+
+            const unverified =
+                report.readiness &&
+                report.provenance?.isConsistent !== true;
+
+            const label = element(
+                "span",
+                synthetic
+                    ? "SYNTHETIC EXAMPLE"
+                    : unverified
+                        ? "UNVERIFIED EVIDENCE"
+                        : report.readiness
+                            ? "RECORDED RUNTIME EVIDENCE"
+                            : "STATIC CONFIGURATION",
+                "source-label " +
+                (synthetic
+                    ? "source-synthetic"
+                    : unverified
+                        ? "source-legacy"
+                        : report.readiness
+                            ? "source-observed"
+                            : "source-static")
+            );
+
+            panel.append(label);
+
+            let title;
+            let description;
+            let state = "static";
+
+            if (!report.analysis.isValid) {
+                title = "✗ Invalid dependency graph";
+
+                description =
+                    "Review the configuration diagnostics below.";
+
+                state = "violated";
+            } else if (!report.readiness) {
+                title = "Dependency graph analyzed";
+
+                description =
+                    "Runtime readiness evidence was not supplied.";
+            } else {
+                const readiness = report.readiness;
+
+                const violated = readiness.violatedCount ?? 0;
+                const satisfied = readiness.satisfiedCount ?? 0;
+                const indeterminate =
+                    readiness.indeterminateCount ?? 0;
+
+                if (violated > 0) {
+                    title =
+                        "✗ " + violated +
+                        " readiness constraint(s) not satisfied";
+
+                    const first = readiness.constraints?.find(
+                        item => item.status === "Violated"
+                    );
+
+                    description = first
+                        ? first.dependent +
+                          " started before " +
+                          first.prerequisite +
+                          " reported readiness. Gap: " +
+                          milliseconds(first.gapMs) + "."
+                        : "Review the readiness findings below.";
+
+                    state = "violated";
+                } else if (indeterminate > 0 || unverified) {
+                    title =
+                        "? Readiness conclusion incomplete";
+
+                    description =
+                        "Required lifecycle evidence is missing " +
+                        "or cannot be compared reliably.";
+
+                    state = "indeterminate";
+                } else if (satisfied > 0) {
+                    title =
+                        "✓ All evaluated readiness constraints satisfied";
+
+                    description =
+                        satisfied + " observed dependency " +
+                        "relationship(s) satisfied the readiness condition.";
+
+                    state = "satisfied";
+                } else {
+                    title = "No readiness constraints evaluated";
+
+                    description =
+                        "The supplied configuration contains " +
+                        "no evaluated dependency relationships.";
+                }
+            }
+
+            if (synthetic) {
+                description +=
+                    " This is an artificial test fixture, " +
+                    "not a measured QNX run.";
+            }
+
+            panel.dataset.state = state;
+
+            panel.append(element(
+                "div",
+                title,
+                "verdict-title"
+            ));
+
+            panel.append(element(
+                "p",
+                description,
+                "verdict-description"
+            ));
+
+            byId("report-info").after(panel);
+        }
+
+        function enhanceTimeline(containerId, entries, predicted, scale) {
+            const container = byId(containerId);
+
+            container.querySelector(".timeline-axis")?.remove();
+
+            if (!entries.length) {
+                return;
+            }
+
+            const axis = element("div", null, "timeline-axis");
+
+            axis.append(element("div", ""));
+
+            const ticks = element("div", null, "axis-ticks");
+
+            for (let index = 0; index <= 4; index++) {
+                const value = scale * index / 4;
+
+                ticks.append(element(
+                    "span",
+                    Math.round(value) + " ms"
+                ));
+            }
+
+            axis.append(ticks);
+            axis.append(element("div", ""));
+
+            container.prepend(axis);
+
+            const rows = container.querySelectorAll(".timeline-row");
+
+            entries.forEach((entry, index) => {
+                const row = rows[index];
+
+                if (!row) {
+                    return;
+                }
+
+                const start = predicted
+                    ? entry.predictedStartMs
+                    : entry.relativeStartMs;
+
+                const ready = predicted
+                    ? entry.predictedReadyMs
+                    : entry.relativeReadyMs;
+
+                if (!Number.isFinite(start) ||
+                    !Number.isFinite(ready) ||
+                    start < 0 ||
+                    ready < start) {
+                    return;
+                }
+
+                const track = row.querySelector(".track");
+
+                if (!track) {
+                    return;
+                }
+
+                const marker = element("div", null, "ready-marker");
+
+                marker.style.left =
+                    Math.min(100, ready / scale * 100) + "%";
+
+                marker.title =
+                    "Ready at " + milliseconds(ready);
+
+                track.append(marker);
+
+                const label = row.querySelector(".timeline-label");
+
+                if (label) {
+                    label.append(element(
+                        "div",
+                        start.toFixed(0) + " → " +
+                        ready.toFixed(0) + " ms",
+                        "timeline-secondary"
+                    ));
+                }
+            });
+        }
+
+        function showWeightedPath(report) {
+            document.getElementById("weighted-path-summary")?.remove();
+
+            const path = report.timing?.longestDependencyPath;
+
+            if (!path || !Array.isArray(path.components)) {
+                return;
+            }
+
+            const summary = element(
+                "div",
+                "Longest weighted dependency path: " +
+                    path.components.join(" → ") +
+                    " | " +
+                    milliseconds(path.totalInitializationMs),
+                "path-highlight"
+            );
+
+            summary.id = "weighted-path-summary";
+
+            byId("observed-timeline").after(summary);
+        }
+
+        function decorateConstraintStatuses() {
+            const icons = {
+                Satisfied: "✓",
+                Violated: "✗",
+                Indeterminate: "?"
+            };
+
+            for (const badge of
+                byId("constraints").querySelectorAll(".badge")) {
+
+                const status = badge.textContent.trim();
+
+                if (icons[status]) {
+                    badge.textContent = icons[status] + " " + status;
+                }
+            }
+        }
+
+        renderConstraints = function () {
+            originalRenderConstraints();
+            decorateConstraintStatuses();
+        };
+
+        byId("search").removeEventListener(
+            "input",
+            originalRenderConstraints
+        );
+
+        byId("status-filter").removeEventListener(
+            "change",
+            originalRenderConstraints
+        );
+
+        byId("search").addEventListener(
+            "input",
+            renderConstraints
+        );
+
+        byId("status-filter").addEventListener(
+            "change",
+            renderConstraints
+        );
+
+        renderReport = function (report) {
+            originalRenderReport(report);
+
+            renderVerdict(report);
+
+            const observedEntries =
+                report.timing?.timeline ?? [];
+
+            const predictedEntries =
+                report.whatIf?.timeline ?? [];
+
+            const scale = Math.max(
+                1,
+                report.timing?.observedMakespanMs ?? 0,
+                report.whatIf?.predictedMakespanMs ?? 0,
+                ...observedEntries.map(
+                    item => item.relativeReadyMs ?? 0
+                )
+            );
+
+            enhanceTimeline(
+                "observed-timeline",
+                observedEntries,
+                false,
+                scale
+            );
+
+            enhanceTimeline(
+                "predicted-timeline",
+                predictedEntries,
+                true,
+                scale
+            );
+
+            showWeightedPath(report);
+
+            const graphPanel =
+                byId("graph").closest(".panel");
+
+            const timelinePanel =
+                byId("observed-timeline").closest(".panel");
+
+            if (graphPanel && timelinePanel) {
+                graphPanel.before(timelinePanel);
+            }
+        };
+    })();
+</script>
 </body>
 </html>
