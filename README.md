@@ -1,5 +1,20 @@
 # SLMScope
 
+[![CI](https://github.com/denizumur/slmscope/actions/workflows/ci.yml/badge.svg)](https://github.com/denizumur/slmscope/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**[Live interactive demo](https://denizumur.github.io/slmscope/) · [QNX integration evidence](EVIDENCE.md) · [Experimental validation](docs/EXPERIMENTAL_VALIDATION.md)**
+
+Explore recorded QNX startup measurements without installing QNX or .NET.
+
+![SLMScope dashboard showing recorded QNX readiness measurements](docs/screenshots/dashboard-overview.png)
+
+- Three recorded QNX SLM experiments.
+- 73 automated tests.
+- Windows and Ubuntu CI.
+- Standalone interactive HTML reports.
+
+
 **Understand QNX application startup dependencies, validate observed
 readiness, and explore hypothetical timing improvements.**
 
@@ -314,3 +329,41 @@ QNX software, SDKs, and virtual machine images are not included.
 \---
 
 Developed by Deniz.
+
+## Dashboard gallery
+
+### What-if timing comparison
+
+![Observed and hypothetical startup timing comparison](docs/screenshots/what-if-analysis.png)
+
+### Synthetic readiness diagnostic example
+
+![Clearly labeled synthetic readiness mismatch example](docs/screenshots/synthetic-diagnostics.png)
+
+The diagnostic example above uses artificial timestamps, not recorded QNX measurements.
+
+## Additional QNX pathname experiment
+
+A third controlled QNX SLM experiment used a native readiness marker and the pathname wait mode.
+
+| Metric | Result |
+|---|---:|
+| Provider initialization | 1503.520 ms |
+| Consumer initialization | 201.609 ms |
+| Observed prerequisite gap | 47.353 ms |
+| Observed makespan | 1752.482 ms |
+| Satisfied readiness constraints | 1 |
+
+Explore the interactive report:
+
+https://denizumur.github.io/slmscope/demo/pathname.html
+
+Recorded evidence:
+
+- `native/readiness/readiness_probe.c`
+- `experiments/readiness-pathname-demo.xml`
+- `evidence/readiness-pathname-001/`
+
+The provider used a bounded process lifetime. SLM reported an unexpected termination after the readiness observation. This experiment does not establish exact SLM activation timestamps or hard real-time guarantees.
+
+The separate readiness mismatch and incomplete evidence demonstrations use explicitly labeled synthetic fixtures.

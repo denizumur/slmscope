@@ -225,3 +225,29 @@ They do not establish:
 Readiness violation handling is covered by synthetic unit tests.
 The two recorded QNX SLM experiments both satisfied their
 application readiness constraints.
+
+## Additional QNX pathname experiment
+
+A third controlled QNX SLM experiment used a native readiness marker and the pathname wait mode.
+
+| Metric | Result |
+|---|---:|
+| Provider initialization | 1503.520 ms |
+| Consumer initialization | 201.609 ms |
+| Observed prerequisite gap | 47.353 ms |
+| Observed makespan | 1752.482 ms |
+| Satisfied readiness constraints | 1 |
+
+Explore the interactive report:
+
+https://denizumur.github.io/slmscope/demo/pathname.html
+
+Recorded evidence:
+
+- `native/readiness/readiness_probe.c`
+- `experiments/readiness-pathname-demo.xml`
+- `evidence/readiness-pathname-001/`
+
+The provider used a bounded process lifetime. SLM reported an unexpected termination after the readiness observation. This experiment does not establish exact SLM activation timestamps or hard real-time guarantees.
+
+The separate readiness mismatch and incomplete evidence demonstrations use explicitly labeled synthetic fixtures.
