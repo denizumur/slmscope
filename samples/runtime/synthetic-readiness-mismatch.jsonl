@@ -1,0 +1,4 @@
+{"schemaVersion":"1.1","runId":"b54efbf4-7c56-4f1a-9182-08a484ba5011","source":"synthetic-fixture","component":"demo-provider","event":"started","timestampNs":1000000000,"clock":"CLOCK_MONOTONIC","pid":100}
+{"schemaVersion":"1.1","runId":"b54efbf4-7c56-4f1a-9182-08a484ba5011","source":"synthetic-fixture","component":"demo-consumer","event":"started","timestampNs":1500000000,"clock":"CLOCK_MONOTONIC","pid":101}
+{"schemaVersion":"1.1","runId":"b54efbf4-7c56-4f1a-9182-08a484ba5011","source":"synthetic-fixture","component":"demo-consumer","event":"ready","timestampNs":1700000000,"clock":"CLOCK_MONOTONIC","pid":101}
+{"schemaVersion":"1.1","runId":"b54efbf4-7c56-4f1a-9182-08a484ba5011","source":"synthetic-fixture","component":"demo-provider","event":"ready","timestampNs":2500000000,"clock":"CLOCK_MONOTONIC","pid":100}

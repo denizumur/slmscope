@@ -4,7 +4,8 @@ $root = Split-Path -Parent $PSScriptRoot
 
 $expectedBundles = @(
     "slm-managed-001",
-    "slm-managed-002"
+    "slm-managed-002",
+    "readiness-pathname-001"
 )
 
 $expectedFiles = @(

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SLM:system>
+    <SLM:component name="demo-provider">
+        <SLM:command>example-provider</SLM:command>
+    </SLM:component>
+
+    <SLM:component name="demo-consumer">
+        <SLM:command>example-consumer</SLM:command>
+        <SLM:depend>demo-provider</SLM:depend>
+    </SLM:component>
+</SLM:system>
