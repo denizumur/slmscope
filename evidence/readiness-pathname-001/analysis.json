@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "1.4",
+  "toolVersion": "0.8.0",
+  "generatedAtUtc": "2026-11-29T12:15:22.2110927+00:00",
+  "sourceFile": "readiness-pathname-run.xml",
+  "analysisType": "observed-readiness-analysis",
+  "configuration": {
+    "components": [
+      {
+        "name": "demo-provider",
+        "command": "/data/home/qnxuser/readiness-pathname-001/readiness_probe",
+        "dependencies": [],
+        "waitFor": {
+          "mode": "pathname",
+          "value": "/data/home/qnxuser/readiness-pathname-001/demo-provider.ready",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      },
+      {
+        "name": "demo-consumer",
+        "command": "/data/home/qnxuser/readiness-pathname-001/readiness_probe",
+        "dependencies": [
+          {
+            "componentName": "demo-provider",
+            "state": null
+          }
+        ],
+        "waitFor": {
+          "mode": "exits",
+          "value": "0",
+          "pollTime": null
+        },
+        "repairMode": "none"
+      }
+    ]
+  },
+  "analysis": {
+    "componentCount": 2,
+    "dependencyCount": 1,
+    "diagnostics": [],
+    "startupOrder": [
+      "demo-provider",
+      "demo-consumer"
+    ],
+    "isValid": true
+  },
+  "readiness": {
+    "services": [
+      {
+        "component": "demo-provider",
+        "pid": 2035733,
+        "startedAtNs": 7442928493197,
+        "readyAtNs": 7444432012717,
+        "startupDurationMs": 1503.51952,
+        "isComplete": true
+      },
+      {
+        "component": "demo-consumer",
+        "pid": 2035734,
+        "startedAtNs": 7444479366206,
+        "readyAtNs": 7444680975193,
+        "startupDurationMs": 201.608987,
+        "isComplete": true
+      }
+    ],
+    "constraints": [
+      {
+        "prerequisite": "demo-provider",
+        "dependent": "demo-consumer",
+        "status": "Satisfied",
+        "gapMs": 47.353489,
+        "reasonCode": "PREREQUISITE_READY",
+        "explanation": "The dependent started after the prerequisite reported readiness."
+      }
+    ],
+    "satisfiedCount": 1,
+    "violatedCount": 0,
+    "indeterminateCount": 0
+  },
+  "evidenceSource": "readiness-pathname-events.jsonl",
+  "provenance": {
+    "schemaVersion": "1.1",
+    "runId": "41971dc2-3c0e-4e4f-b3aa-8a3f6d382720",
+    "source": "qnx-native-simulator",
+    "clock": "CLOCK_MONOTONIC",
+    "status": "MetadataConsistent",
+    "isConsistent": true
+  },
+  "timing": {
+    "status": "Complete",
+    "originTimestampNs": 7442928493197,
+    "observedMakespanMs": 1752.481996,
+    "timeline": [
+      {
+        "component": "demo-provider",
+        "pid": 2035733,
+        "relativeStartMs": 0,
+        "relativeReadyMs": 1503.51952,
+        "initializationDurationMs": 1503.51952,
+        "allPrerequisitesReadyMs": null,
+        "observedGapMs": null,
+        "latestReadyPrerequisite": null,
+        "status": "RootComponent"
+      },
+      {
+        "component": "demo-consumer",
+        "pid": 2035734,
+        "relativeStartMs": 1550.873009,
+        "relativeReadyMs": 1752.481996,
+        "initializationDurationMs": 201.608987,
+        "allPrerequisitesReadyMs": 1503.51952,
+        "observedGapMs": 47.353489,
+        "latestReadyPrerequisite": "demo-provider",
+        "status": "Complete"
+      }
+    ],
+    "longestDependencyPath": {
+      "components": [
+        "demo-provider",
+        "demo-consumer"
+      ],
+      "totalInitializationMs": 1705.1285070000001
+    },
+    "notes": [
+      "Timings represent observed application lifecycle events.",
+      "Observed gaps are not exclusively attributable to SLM.",
+      "Virtual machine timings are not real-time guarantees."
+    ]
+  },
+  "whatIf": null
+}

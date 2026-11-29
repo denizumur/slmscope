@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.0",
+  "runId": "41971dc2-3c0e-4e4f-b3aa-8a3f6d382720",
+  "experiment": "slm-pathname-readiness-observation",
+  "date": "2026-11-29",
+  "environment": {
+    "operatingSystem": "QNX OS 8.0.0",
+    "architecture": "x86_64",
+    "hypervisor": "Oracle VirtualBox 7.2.22",
+    "virtualCpus": 4,
+    "memoryMb": 2048,
+    "compiler": "QNX qcc GCC 12.2.0"
+  },
+  "execution": {
+    "mode": "slm-managed",
+    "controlPath": "/dev/slmscope-ready-001",
+    "clock": "CLOCK_MONOTONIC",
+    "providerWaitMode": "pathname",
+    "consumerWaitMode": "exits",
+    "componentCount": 2,
+    "expectedEventCount": 4
+  },
+  "results": {
+    "providerInitializationMs": 1503.519520,
+    "consumerInitializationMs": 201.608987,
+    "observedGapMs": 47.353489,
+    "observedMakespanMs": 1752.481996,
+    "satisfiedConstraints": 1,
+    "violatedConstraints": 0,
+    "indeterminateConstraints": 0
+  },
+  "files": {
+    "configuration": "slm.cfg",
+    "events": "runtime-events.jsonl",
+    "report": "analysis.json"
+  },
+  "limitations": [
+    "Only dedicated example applications were used.",
+    "Application readiness is not equivalent to SLM activation.",
+    "The provider's bounded lifetime ended after the readiness observation and SLM reported an unexpected termination.",
+    "The observed gap cannot be attributed exclusively to SLM.",
+    "Virtual machine timings do not establish real-time guarantees."
+  ]
+}
