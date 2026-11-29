@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SLMScope | QNX Startup Analyzer</title>
+
+    <style>
+        :root {
+            --background: #090e18;
+            --panel: #111a29;
+            --border: #253247;
+            --text: #edf2f7;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --green: #34d399;
+            --red: #fb7185;
+            --yellow: #fbbf24;
+            --purple: #a78bfa;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--text);
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            line-height: 1.6;
+        }
+
+        header {
+            background: #0d1522;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .container {
+            max-width: 1440px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        h1, h2, h3, p {
+            margin-top: 0;
+        }
+
+        h1 {
+            margin-bottom: 0;
+            font-size: 28px;
+            letter-spacing: -1px;
+        }
+
+        h2 {
+            font-size: 19px;
+        }
+
+        .accent {
+            color: var(--accent);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .small {
+            font-size: 13px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px;
+            margin: 20px 0;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 15px;
+        }
+
+        .metric {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+        }
+
+        .metric-label {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+
+        .metric-value {
+            font-size: 27px;
+            font-weight: 700;
+            margin-top: 7px;
+        }
+
+        input, select, button, .button {
+            border: 1px solid var(--border);
+            background: #172337;
+            color: var(--text);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        button, .button {
+            cursor: pointer;
+        }
+
+        button:hover, .button:hover {
+            border-color: var(--accent);
+        }
+
+        .button {
+            display: inline-block;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .notice {
+            padding: 14px;
+            background: #172337;
+            border-left: 3px solid var(--accent);
+            border-radius: 5px;
+            margin: 12px 0;
+        }
+
+        .warning {
+            border-left-color: var(--yellow);
+        }
+
+        .error {
+            border-left-color: var(--red);
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .badge {
+            display: inline-block;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .good {
+            color: var(--green);
+            background: #12352c;
+        }
+
+        .bad {
+            color: var(--red);
+            background: #3b1e2b;
+        }
+
+        .unknown {
+            color: var(--yellow);
+            background: #382c18;
+        }
+
+        .graph-wrapper {
+            overflow: auto;
+            background: #0b1320;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        #graph {
+            display: block;
+        }
+
+        .graph-node {
+            cursor: pointer;
+        }
+
+        .graph-node:hover rect {
+            stroke: var(--accent);
+            stroke-width: 3;
+        }
+
+        .timeline-row {
+            display: grid;
+            grid-template-columns: 140px minmax(180px, 1fr) 110px;
+            align-items: center;
+            gap: 12px;
+            margin: 18px 0;
+        }
+
+        .timeline-label {
+            overflow-wrap: anywhere;
+        }
+
+        .track {
+            height: 26px;
+            position: relative;
+            background: #0a121f;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+        }
+
+        .bar {
+            height: 100%;
+            position: absolute;
+            background: var(--accent);
+            border-radius: 4px;
+            opacity: 0.85;
+        }
+
+        .predicted-bar {
+            background: var(--purple);
+        }
+
+        .timeline-value {
+            font-size: 13px;
+            text-align: right;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            margin-right: 6px;
+            border-radius: 3px;
+        }
+
+        .comparison-track {
+            height: 35px;
+            border-radius: 6px;
+            background: #0a121f;
+            margin: 8px 0 20px;
+        }
+
+        .comparison-bar {
+            height: 100%;
+            border-radius: 6px;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .details {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        footer {
+            text-align: center;
+            color: var(--muted);
+            padding: 30px;
+            font-size: 13px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 650px) {
+            .container {
+                padding: 14px;
+            }
+
+            .panel {
+                padding: 14px;
+            }
+
+            .timeline-row {
+                grid-template-columns: 85px minmax(90px, 1fr) 75px;
+                gap: 6px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div class="container header-row">
+        <div>
+            <h1>SLM<span class="accent">Scope</span></h1>
+            <div class="muted small">
+                QNX System Launch & Monitor Analyzer
+            </div>
+        </div>
+
+        <div>
+            <label class="button" for="report-file">
+                Open JSON Report
+            </label>
+
+            <input
+                id="report-file"
+                class="file-input"
+                type="file"
+                accept=".json,application/json"
+            >
+        </div>
+    </div>
+</header>
+
+<main class="container">
+
+    <section id="welcome" class="panel">
+        <h2>Understand your startup sequence.</h2>
+
+        <p class="muted">
+            Explore QNX service dependencies, observed readiness
+            events, initialization timings and hypothetical
+            startup scenarios.
+        </p>
+
+        <p>
+            Select a JSON report generated by the SLMScope CLI.
+            All processing takes place locally in your browser.
+        </p>
+    </section>
+
+    <div id="error-message" class="notice error" hidden></div>
+
+    <div id="dashboard" hidden>
+
+        <div id="report-info" class="notice"></div>
+
+        <section class="metrics" id="metrics"></section>
+
+        <section class="panel">
+            <h2>Dependency Graph</h2>
+
+            <p class="muted small">
+                Arrows run from prerequisite to dependent.
+                Click a component to inspect its information.
+            </p>
+
+            <div class="graph-wrapper">
+                <svg id="graph"
+                     xmlns="http://www.w3.org/2000/svg"
+                     role="img"
+                     aria-label="Service dependency graph">
+                </svg>
+            </div>
+
+            <div id="component-details"
+                 class="notice details">
+                Select a component.
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Observed Service Timeline</h2>
+
+            <p class="muted small">
+                Relative time from the first complete observed start.
+            </p>
+
+            <div class="legend">
+                <span>
+                    <span class="legend-dot"
+                          style="background:var(--accent)"></span>
+                    Observed initialization
+                </span>
+            </div>
+
+            <div id="observed-timeline"></div>
+        </section>
+
+        <section id="what-if-section" class="panel" hidden>
+            <h2>What-if Analysis</h2>
+
+            <div class="notice warning">
+                Hypothetical model — not an observed measurement.
+            </div>
+
+            <div class="metrics" id="what-if-metrics"></div>
+
+            <div id="comparison"></div>
+
+            <h3>Predicted Service Timeline</h3>
+
+            <div class="legend">
+                <span>
+                    <span class="legend-dot"
+                          style="background:var(--purple)"></span>
+                    Predicted initialization
+                </span>
+            </div>
+
+            <div id="predicted-timeline"></div>
+
+            <h3>Model Assumptions</h3>
+
+            <ul id="assumptions"></ul>
+        </section>
+
+        <section class="panel">
+            <h2>Readiness Constraints</h2>
+
+            <div class="toolbar">
+                <input id="search"
+                       type="search"
+                       placeholder="Search components...">
+
+                <select id="status-filter">
+                    <option value="all">All statuses</option>
+                    <option value="Satisfied">Satisfied</option>
+                    <option value="Violated">Violated</option>
+                    <option value="Indeterminate">Indeterminate</option>
+                </select>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Prerequisite</th>
+                        <th>Dependent</th>
+                        <th>Status</th>
+                        <th>Gap</th>
+                        <th>Explanation</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="constraints"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Configuration Diagnostics</h2>
+
+            <ul id="diagnostics"></ul>
+        </section>
+
+        <section class="panel">
+            <h2>Evidence Provenance</h2>
+
+            <div class="table-wrapper">
+                <table>
+                    <tbody id="provenance"></tbody>
+                </table>
+            </div>
+
+            <div class="notice warning">
+                Metadata consistency does not prove evidence
+                authenticity or SLM-managed execution.
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Analysis Limitations</h2>
+
+            <ul id="limitations"></ul>
+        </section>
+
+    </div>
+</main>
+
+<footer>
+    SLMScope · QNX Developer Tooling · Offline Analysis
+</footer>
+
+<script>
+    "use strict";
+
+    let currentReport = null;
+
+    const byId = id => document.getElementById(id);
+
+    const svgNamespace = "http://www.w3.org/2000/svg";
+
+    function milliseconds(value) {
+        return typeof value === "number" && Number.isFinite(value)
+            ? value.toFixed(3) + " ms"
+            : "Unknown";
+    }
+
+    function percent(value) {
+        return typeof value === "number" && Number.isFinite(value)
+            ? value.toFixed(2) + "%"
+            : "Unknown";
+    }
+
+    function element(tag, text, className) {
+        const node = document.createElement(tag);
+
+        if (text !== undefined && text !== null) {
+            node.textContent = String(text);
+        }
+
+        if (className) {
+            node.className = className;
+        }
+
+        return node;
+    }
+
+    function svgElement(tag, attributes) {
+        const node = document.createElementNS(svgNamespace, tag);
+
+        for (const [name, value] of Object.entries(attributes)) {
+            node.setAttribute(name, String(value));
+        }
+
+        return node;
+    }
+
+    function addMetric(container, label, value, color) {
+        const card = element("div", null, "metric");
+
+        card.append(element("div", label, "metric-label"));
+
+        const number = element("div", value, "metric-value");
+
+        if (color) {
+            number.style.color = color;
+        }
+
+        card.append(number);
+        container.append(card);
+    }
+
+    function fillList(container, values, emptyMessage) {
+        container.replaceChildren();
+
+        if (!values.length) {
+            container.append(element("li", emptyMessage));
+            return;
+        }
+
+        for (const value of values) {
+            container.append(element("li", value));
+        }
+    }
+
+    function statusClass(status) {
+        if (status === "Satisfied" || status === "Complete") {
+            return "good";
+        }
+
+        if (status === "Violated") {
+            return "bad";
+        }
+
+        return "unknown";
+    }
+
+    function validateReport(report) {
+        if (!report || typeof report !== "object") {
+            throw new Error("Invalid report.");
+        }
+
+        if (!["1.0", "1.1", "1.2", "1.3", "1.4"]
+            .includes(report.schemaVersion)) {
+            throw new Error("Unsupported report schema.");
+        }
+
+        if (!report.analysis ||
+            !Array.isArray(report.configuration?.components)) {
+            throw new Error("Missing configuration or analysis.");
+        }
+
+        for (const component of report.configuration.components) {
+            if (typeof component.name !== "string" ||
+                !Array.isArray(component.dependencies)) {
+                throw new Error("Invalid component data.");
+            }
+        }
+    }
+
+    function renderMetrics(report) {
+        const container = byId("metrics");
+        container.replaceChildren();
+
+        addMetric(
+            container,
+            "Components",
+            report.analysis.componentCount,
+            "var(--accent)"
+        );
+
+        addMetric(
+            container,
+            "Dependencies",
+            report.analysis.dependencyCount
+        );
+
+        addMetric(
+            container,
+            "Observed makespan",
+            milliseconds(report.timing?.observedMakespanMs)
+        );
+
+        addMetric(
+            container,
+            "Satisfied",
+            report.readiness?.satisfiedCount ?? "N/A",
+            "var(--green)"
+        );
+
+        addMetric(
+            container,
+            "Violated",
+            report.readiness?.violatedCount ?? "N/A",
+            "var(--red)"
+        );
+
+        addMetric(
+            container,
+            "Indeterminate",
+            report.readiness?.indeterminateCount ?? "N/A",
+            "var(--yellow)"
+        );
+    }
+
+    function renderGraph(report) {
+        const graph = byId("graph");
+        graph.replaceChildren();
+
+        const components = report.configuration.components;
+
+        if (!components.length || !report.analysis.isValid) {
+            graph.setAttribute("width", "650");
+            graph.setAttribute("height", "100");
+
+            const message = svgElement("text", {
+                x: 20,
+                y: 45,
+                fill: "#94a3b8"
+            });
+
+            message.textContent =
+                "Graph visualization requires a valid dependency graph.";
+
+            graph.append(message);
+            return;
+        }
+
+        const componentMap = new Map(
+            components.map(component => [component.name, component])
+        );
+
+        const levels = new Map();
+
+        for (const name of report.analysis.startupOrder ?? []) {
+            const component = componentMap.get(name);
+
+            if (!component) continue;
+
+            let level = 0;
+
+            for (const dependency of component.dependencies) {
+                level = Math.max(
+                    level,
+                    (levels.get(dependency.componentName) ?? 0) + 1
+                );
+            }
+
+            levels.set(name, level);
+        }
+
+        const positions = new Map();
+        const levelCounts = new Map();
+
+        let maxLevel = 0;
+        let maxRows = 1;
+
+        for (const component of components) {
+            const level = levels.get(component.name) ?? 0;
+            const row = levelCounts.get(level) ?? 0;
+
+            positions.set(component.name, {
+                x: 35 + level * 220,
+                y: 35 + row * 100
+            });
+
+            levelCounts.set(level, row + 1);
+
+            maxLevel = Math.max(maxLevel, level);
+            maxRows = Math.max(maxRows, row + 1);
+        }
+
+        const width = Math.max(660, (maxLevel + 1) * 220 + 30);
+        const height = Math.max(160, maxRows * 100 + 40);
+
+        graph.setAttribute("width", width);
+        graph.setAttribute("height", height);
+
+        const defs = svgElement("defs", {});
+
+        const marker = svgElement("marker", {
+            id: "arrow",
+            markerWidth: 10,
+            markerHeight: 10,
+            refX: 8,
+            refY: 3,
+            orient: "auto"
+        });
+
+        marker.append(svgElement("path", {
+            d: "M0,0 L8,3 L0,6 Z",
+            fill: "#64748b"
+        }));
+
+        defs.append(marker);
+        graph.append(defs);
+
+        for (const component of components) {
+            const target = positions.get(component.name);
+
+            for (const dependency of component.dependencies) {
+                const source = positions.get(dependency.componentName);
+
+                if (!source) continue;
+
+                graph.append(svgElement("line", {
+                    x1: source.x + 165,
+                    y1: source.y + 32,
+                    x2: target.x,
+                    y2: target.y + 32,
+                    stroke: "#64748b",
+                    "stroke-width": 2,
+                    "marker-end": "url(#arrow)"
+                }));
+            }
+        }
+
+        for (const component of components) {
+            const position = positions.get(component.name);
+
+            const group = svgElement("g", {
+                class: "graph-node",
+                tabindex: 0,
+                role: "button",
+                "aria-label": component.name
+            });
+
+            group.append(svgElement("rect", {
+                x: position.x,
+                y: position.y,
+                width: 165,
+                height: 64,
+                rx: 9,
+                fill: "#172337",
+                stroke: "#38bdf8"
+            }));
+
+            const label = svgElement("text", {
+                x: position.x + 82,
+                y: position.y + 24,
+                fill: "#edf2f7",
+                "font-size": 13,
+                "text-anchor": "middle"
+            });
+
+            label.textContent = component.name.length > 22
+                ? component.name.slice(0, 19) + "..."
+                : component.name;
+
+            const subtitle = svgElement("text", {
+                x: position.x + 82,
+                y: position.y + 45,
+                fill: "#94a3b8",
+                "font-size": 11,
+                "text-anchor": "middle"
+            });
+
+            const entry = report.timing?.timeline?.find(
+                item => item.component === component.name
+            );
+
+            subtitle.textContent =
+                milliseconds(entry?.initializationDurationMs);
+
+            group.append(label, subtitle);
+
+            const showDetails = () => {
+                renderComponentDetails(component, report);
+            };
+
+            group.addEventListener("click", showDetails);
+
+            group.addEventListener("keydown", event => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    showDetails();
+                }
+            });
+
+            graph.append(group);
+        }
+    }
+
+    function renderComponentDetails(component, report) {
+        const timing = report.timing?.timeline?.find(
+            item => item.component === component.name
+        );
+
+        const dependencies = component.dependencies
+            .map(item => item.componentName)
+            .join(", ");
+
+        byId("component-details").textContent = [
+            "Component: " + component.name,
+            "Command: " + (component.command ?? "Not specified"),
+            "Dependencies: " + (dependencies || "None"),
+            "Wait mode: " + (component.waitFor?.mode ?? "Not specified"),
+            "Initialization: " +
+                milliseconds(timing?.initializationDurationMs),
+            "Observed gap: " + milliseconds(timing?.observedGapMs)
+        ].join("\n");
+    }
+
+    function renderTimeline(
+        container,
+        entries,
+        predicted,
+        scale
+    ) {
+        container.replaceChildren();
+
+        if (!entries.length) {
+            container.append(element(
+                "p",
+                "Timing evidence is not available.",
+                "muted"
+            ));
+
+            return;
+        }
+
+        for (const entry of entries) {
+            const start = predicted
+                ? entry.predictedStartMs
+                : entry.relativeStartMs;
+
+            const ready = predicted
+                ? entry.predictedReadyMs
+                : entry.relativeReadyMs;
+
+            const row = element("div", null, "timeline-row");
+
+            row.append(element(
+                "div",
+                entry.component,
+                "timeline-label"
+            ));
+
+            const track = element("div", null, "track");
+
+            const valid =
+                Number.isFinite(start) &&
+                Number.isFinite(ready) &&
+                ready >= start &&
+                start >= 0;
+
+            if (valid) {
+                const bar = element(
+                    "div",
+                    null,
+                    predicted
+                        ? "bar predicted-bar"
+                        : "bar"
+                );
+
+                bar.style.left =
+                    Math.min(100, start / scale * 100) + "%";
+
+                bar.style.width =
+                    Math.max(
+                        0,
+                        Math.min(
+                            100 - start / scale * 100,
+                            (ready - start) / scale * 100
+                        )
+                    ) + "%";
+
+                bar.title =
+                    "Start: " + milliseconds(start) +
+                    "\nReady: " + milliseconds(ready);
+
+                track.append(bar);
+            }
+
+            row.append(track);
+
+            row.append(element(
+                "div",
+                valid ? milliseconds(ready - start) : "Unknown",
+                "timeline-value"
+            ));
+
+            container.append(row);
+        }
+    }
+
+    function renderConstraints() {
+        if (!currentReport) return;
+
+        const container = byId("constraints");
+        container.replaceChildren();
+
+        const query = byId("search").value.toLowerCase();
+        const filter = byId("status-filter").value;
+
+        const constraints =
+            currentReport.readiness?.constraints ?? [];
+
+        const filtered = constraints.filter(item => {
+            const names =
+                String(item.prerequisite) +
+                " " +
+                String(item.dependent);
+
+            return names.toLowerCase().includes(query) &&
+                (filter === "all" || item.status === filter);
+        });
+
+        if (!filtered.length) {
+            const row = element("tr");
+            const cell = element("td", "No matching constraints.");
+
+            cell.colSpan = 5;
+            row.append(cell);
+            container.append(row);
+
+            return;
+        }
+
+        for (const constraint of filtered) {
+            const row = element("tr");
+
+            row.append(element("td", constraint.prerequisite));
+            row.append(element("td", constraint.dependent));
+
+            const statusCell = element("td");
+
+            statusCell.append(element(
+                "span",
+                constraint.status,
+                "badge " + statusClass(constraint.status)
+            ));
+
+            row.append(statusCell);
+            row.append(element("td", milliseconds(constraint.gapMs)));
+            row.append(element("td", constraint.explanation));
+
+            container.append(row);
+        }
+    }
+
+    function renderWhatIf(report, scale) {
+        const section = byId("what-if-section");
+        const result = report.whatIf;
+
+        section.hidden = !result;
+
+        if (!result) return;
+
+        const metrics = byId("what-if-metrics");
+        metrics.replaceChildren();
+
+        addMetric(
+            metrics,
+            "Scenario",
+            result.scenario?.component ?? "Unknown"
+        );
+
+        addMetric(
+            metrics,
+            "Predicted makespan",
+            milliseconds(result.predictedMakespanMs),
+            "var(--purple)"
+        );
+
+        addMetric(
+            metrics,
+            "Estimated reduction",
+            milliseconds(result.estimatedReductionMs)
+        );
+
+        addMetric(
+            metrics,
+            "Estimated reduction %",
+            percent(result.estimatedReductionPercent)
+        );
+
+        const comparison = byId("comparison");
+        comparison.replaceChildren();
+
+        const values = [
+            [
+                "Observed",
+                result.observedMakespanMs,
+                "var(--accent)"
+            ],
+            [
+                "Predicted",
+                result.predictedMakespanMs,
+                "var(--purple)"
+            ]
+        ];
+
+        for (const [label, value, color] of values) {
+            comparison.append(element(
+                "div",
+                label + ": " + milliseconds(value)
+            ));
+
+            if (!Number.isFinite(value) || value < 0) {
+                continue;
+            }
+
+            const track = element(
+                "div",
+                null,
+                "comparison-track"
+            );
+
+            const bar = element(
+                "div",
+                null,
+                "comparison-bar"
+            );
+
+            bar.style.width =
+                Math.min(100, value / scale * 100) + "%";
+
+            bar.style.background = color;
+
+            track.append(bar);
+            comparison.append(track);
+        }
+
+        renderTimeline(
+            byId("predicted-timeline"),
+            result.timeline ?? [],
+            true,
+            scale
+        );
+
+        fillList(
+            byId("assumptions"),
+            result.assumptions ?? [],
+            "No assumptions supplied."
+        );
+    }
+
+    function renderProvenance(report) {
+        const container = byId("provenance");
+        container.replaceChildren();
+
+        const provenance = report.provenance;
+
+        const fields = [
+            ["Schema version", provenance?.schemaVersion],
+            ["Run ID", provenance?.runId],
+            ["Source", provenance?.source],
+            ["Clock", provenance?.clock],
+            ["Status", provenance?.status],
+            ["Evidence file", report.evidenceSource]
+        ];
+
+        for (const [label, value] of fields) {
+            const row = element("tr");
+
+            row.append(element("th", label));
+            row.append(element("td", value ?? "Unknown"));
+
+            container.append(row);
+        }
+    }
+
+    function renderReport(report) {
+        validateReport(report);
+
+        currentReport = report;
+
+        byId("report-info").textContent =
+            "SLMScope v" + report.toolVersion +
+            " · " + report.analysisType +
+            " · Source: " + report.sourceFile;
+
+        byId("component-details").textContent =
+            "Select a component.";
+
+        renderMetrics(report);
+        renderGraph(report);
+
+        const scale = Math.max(
+            1,
+            report.timing?.observedMakespanMs ?? 0,
+            report.whatIf?.predictedMakespanMs ?? 0,
+            ...(report.timing?.timeline ?? [])
+                .map(item => item.relativeReadyMs ?? 0)
+        );
+
+        renderTimeline(
+            byId("observed-timeline"),
+            report.timing?.timeline ?? [],
+            false,
+            scale
+        );
+
+        renderWhatIf(report, scale);
+        renderConstraints();
+        renderProvenance(report);
+
+        const diagnostics =
+            report.analysis.diagnostics ?? [];
+
+        fillList(
+            byId("diagnostics"),
+            diagnostics.map(
+                item => item.severity + " " +
+                    item.code + ": " + item.message
+            ),
+            "No dependency graph issues detected."
+        );
+
+        fillList(
+            byId("limitations"),
+            [
+                ...(report.timing?.notes ?? []),
+                "Application readiness is not equivalent to SLM activation.",
+                "Weighted dependency paths are models, not measured OS critical paths.",
+                "What-if results are hypothetical and are not verified performance gains."
+            ],
+            "No additional limitations supplied."
+        );
+
+        byId("welcome").hidden = true;
+        byId("dashboard").hidden = false;
+        byId("error-message").hidden = true;
+    }
+
+    byId("report-file").addEventListener("change", async event => {
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        try {
+            if (file.size > 10 * 1024 * 1024) {
+                throw new Error("Report exceeds the 10 MB limit.");
+            }
+
+            const report = JSON.parse(await file.text());
+
+            renderReport(report);
+        } catch (error) {
+            currentReport = null;
+            byId("dashboard").hidden = true;
+            byId("welcome").hidden = false;
+            byId("error-message").hidden = false;
+
+            byId("error-message").textContent =
+                "Unable to open report: " + error.message;
+        } finally {
+            event.target.value = "";
+        }
+    });
+
+    byId("search").addEventListener("input", renderConstraints);
+
+    byId("status-filter").addEventListener(
+        "change",
+        renderConstraints
+    );
+</script>
+
+<style id="slmscope-v2-styles">
+    .verdict-panel {
+        position: relative;
+        padding: 25px;
+        margin: 20px 0;
+        border: 1px solid var(--border);
+        border-left: 5px solid var(--accent);
+        border-radius: 12px;
+        background: linear-gradient(120deg, #172337, #111a29);
+    }
+
+    .verdict-panel[data-state="satisfied"] {
+        border-left-color: var(--green);
+    }
+
+    .verdict-panel[data-state="violated"] {
+        border-left-color: var(--red);
+    }
+
+    .verdict-panel[data-state="indeterminate"] {
+        border-left-color: var(--yellow);
+    }
+
+    .verdict-title {
+        font-size: 24px;
+        line-height: 1.4;
+        font-weight: 700;
+        margin: 12px 0 8px;
+    }
+
+    .verdict-description {
+        color: var(--muted);
+        margin-bottom: 0;
+    }
+
+    .source-label {
+        display: inline-block;
+        padding: 5px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+
+    .source-observed {
+        color: var(--accent);
+        background: #102c40;
+    }
+
+    .source-synthetic {
+        color: var(--yellow);
+        background: #382c18;
+    }
+
+    .source-static {
+        color: var(--muted);
+        background: #172337;
+    }
+
+    .source-legacy {
+        color: var(--yellow);
+        background: #382c18;
+    }
+
+    .timeline-axis {
+        display: grid;
+        grid-template-columns: 140px minmax(180px, 1fr) 110px;
+        gap: 12px;
+        margin: 22px 0 8px;
+    }
+
+    .axis-ticks {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 11px;
+        font-family: Consolas, monospace;
+    }
+
+    .track {
+        background-color: #0a121f;
+        background-image: linear-gradient(
+            to right,
+            #253247 1px,
+            transparent 1px
+        );
+        background-size: 25% 100%;
+    }
+
+    .ready-marker {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 3px;
+        background: #edf2f7;
+        border-radius: 2px;
+        transform: translateX(-50%);
+    }
+
+    .timeline-secondary {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 3px;
+    }
+
+    .path-highlight {
+        margin-top: 18px;
+        padding: 15px;
+        background: #0e2030;
+        border: 1px solid #20445c;
+        border-radius: 8px;
+        color: var(--accent);
+    }
+
+    .metric {
+        transition: border-color 120ms ease;
+    }
+
+    .metric:hover {
+        border-color: var(--accent);
+    }
+
+    .graph-node:focus rect {
+        stroke: var(--accent);
+        stroke-width: 3;
+    }
+
+    @media (max-width: 650px) {
+        .timeline-axis {
+            grid-template-columns: 85px minmax(90px, 1fr) 75px;
+            gap: 6px;
+        }
+
+        .axis-ticks {
+            font-size: 9px;
+        }
+
+        .verdict-title {
+            font-size: 19px;
+        }
+    }
+</style>
+
+<script id="slmscope-v2-script">
+    "use strict";
+
+    (() => {
+        const originalRenderReport = renderReport;
+        const originalRenderConstraints = renderConstraints;
+
+        function renderVerdict(report) {
+            document.getElementById("analysis-verdict")?.remove();
+
+            const panel = element("section", null, "verdict-panel");
+            panel.id = "analysis-verdict";
+
+            const synthetic =
+                report.provenance?.source === "synthetic-fixture";
+
+            const unverified =
+                report.readiness &&
+                report.provenance?.isConsistent !== true;
+
+            const label = element(
+                "span",
+                synthetic
+                    ? "SYNTHETIC EXAMPLE"
+                    : unverified
+                        ? "UNVERIFIED EVIDENCE"
+                        : report.readiness
+                            ? "RECORDED RUNTIME EVIDENCE"
+                            : "STATIC CONFIGURATION",
+                "source-label " +
+                (synthetic
+                    ? "source-synthetic"
+                    : unverified
+                        ? "source-legacy"
+                        : report.readiness
+                            ? "source-observed"
+                            : "source-static")
+            );
+
+            panel.append(label);
+
+            let title;
+            let description;
+            let state = "static";
+
+            if (!report.analysis.isValid) {
+                title = "✗ Invalid dependency graph";
+
+                description =
+                    "Review the configuration diagnostics below.";
+
+                state = "violated";
+            } else if (!report.readiness) {
+                title = "Dependency graph analyzed";
+
+                description =
+                    "Runtime readiness evidence was not supplied.";
+            } else {
+                const readiness = report.readiness;
+
+                const violated = readiness.violatedCount ?? 0;
+                const satisfied = readiness.satisfiedCount ?? 0;
+                const indeterminate =
+                    readiness.indeterminateCount ?? 0;
+
+                if (violated > 0) {
+                    title =
+                        "✗ " + violated +
+                        " readiness constraint(s) not satisfied";
+
+                    const first = readiness.constraints?.find(
+                        item => item.status === "Violated"
+                    );
+
+                    description = first
+                        ? first.dependent +
+                          " started before " +
+                          first.prerequisite +
+                          " reported readiness. Gap: " +
+                          milliseconds(first.gapMs) + "."
+                        : "Review the readiness findings below.";
+
+                    state = "violated";
+                } else if (indeterminate > 0 || unverified) {
+                    title =
+                        "? Readiness conclusion incomplete";
+
+                    description =
+                        "Required lifecycle evidence is missing " +
+                        "or cannot be compared reliably.";
+
+                    state = "indeterminate";
+                } else if (satisfied > 0) {
+                    title =
+                        "✓ All evaluated readiness constraints satisfied";
+
+                    description =
+                        satisfied + " observed dependency " +
+                        "relationship(s) satisfied the readiness condition.";
+
+                    state = "satisfied";
+                } else {
+                    title = "No readiness constraints evaluated";
+
+                    description =
+                        "The supplied configuration contains " +
+                        "no evaluated dependency relationships.";
+                }
+            }
+
+            if (synthetic) {
+                description +=
+                    " This is an artificial test fixture, " +
+                    "not a measured QNX run.";
+            }
+
+            panel.dataset.state = state;
+
+            panel.append(element(
+                "div",
+                title,
+                "verdict-title"
+            ));
+
+            panel.append(element(
+                "p",
+                description,
+                "verdict-description"
+            ));
+
+            byId("report-info").after(panel);
+        }
+
+        function enhanceTimeline(containerId, entries, predicted, scale) {
+            const container = byId(containerId);
+
+            container.querySelector(".timeline-axis")?.remove();
+
+            if (!entries.length) {
+                return;
+            }
+
+            const axis = element("div", null, "timeline-axis");
+
+            axis.append(element("div", ""));
+
+            const ticks = element("div", null, "axis-ticks");
+
+            for (let index = 0; index <= 4; index++) {
+                const value = scale * index / 4;
+
+                ticks.append(element(
+                    "span",
+                    Math.round(value) + " ms"
+                ));
+            }
+
+            axis.append(ticks);
+            axis.append(element("div", ""));
+
+            container.prepend(axis);
+
+            const rows = container.querySelectorAll(".timeline-row");
+
+            entries.forEach((entry, index) => {
+                const row = rows[index];
+
+                if (!row) {
+                    return;
+                }
+
+                const start = predicted
+                    ? entry.predictedStartMs
+                    : entry.relativeStartMs;
+
+                const ready = predicted
+                    ? entry.predictedReadyMs
+                    : entry.relativeReadyMs;
+
+                if (!Number.isFinite(start) ||
+                    !Number.isFinite(ready) ||
+                    start < 0 ||
+                    ready < start) {
+                    return;
+                }
+
+                const track = row.querySelector(".track");
+
+                if (!track) {
+                    return;
+                }
+
+                const marker = element("div", null, "ready-marker");
+
+                marker.style.left =
+                    Math.min(100, ready / scale * 100) + "%";
+
+                marker.title =
+                    "Ready at " + milliseconds(ready);
+
+                track.append(marker);
+
+                const label = row.querySelector(".timeline-label");
+
+                if (label) {
+                    label.append(element(
+                        "div",
+                        start.toFixed(0) + " → " +
+                        ready.toFixed(0) + " ms",
+                        "timeline-secondary"
+                    ));
+                }
+            });
+        }
+
+        function showWeightedPath(report) {
+            document.getElementById("weighted-path-summary")?.remove();
+
+            const path = report.timing?.longestDependencyPath;
+
+            if (!path || !Array.isArray(path.components)) {
+                return;
+            }
+
+            const summary = element(
+                "div",
+                "Longest weighted dependency path: " +
+                    path.components.join(" → ") +
+                    " | " +
+                    milliseconds(path.totalInitializationMs),
+                "path-highlight"
+            );
+
+            summary.id = "weighted-path-summary";
+
+            byId("observed-timeline").after(summary);
+        }
+
+        function decorateConstraintStatuses() {
+            const icons = {
+                Satisfied: "✓",
+                Violated: "✗",
+                Indeterminate: "?"
+            };
+
+            for (const badge of
+                byId("constraints").querySelectorAll(".badge")) {
+
+                const status = badge.textContent.trim();
+
+                if (icons[status]) {
+                    badge.textContent = icons[status] + " " + status;
+                }
+            }
+        }
+
+        renderConstraints = function () {
+            originalRenderConstraints();
+            decorateConstraintStatuses();
+        };
+
+        byId("search").removeEventListener(
+            "input",
+            originalRenderConstraints
+        );
+
+        byId("status-filter").removeEventListener(
+            "change",
+            originalRenderConstraints
+        );
+
+        byId("search").addEventListener(
+            "input",
+            renderConstraints
+        );
+
+        byId("status-filter").addEventListener(
+            "change",
+            renderConstraints
+        );
+
+        renderReport = function (report) {
+            originalRenderReport(report);
+
+            renderVerdict(report);
+
+            const observedEntries =
+                report.timing?.timeline ?? [];
+
+            const predictedEntries =
+                report.whatIf?.timeline ?? [];
+
+            const scale = Math.max(
+                1,
+                report.timing?.observedMakespanMs ?? 0,
+                report.whatIf?.predictedMakespanMs ?? 0,
+                ...observedEntries.map(
+                    item => item.relativeReadyMs ?? 0
+                )
+            );
+
+            enhanceTimeline(
+                "observed-timeline",
+                observedEntries,
+                false,
+                scale
+            );
+
+            enhanceTimeline(
+                "predicted-timeline",
+                predictedEntries,
+                true,
+                scale
+            );
+
+            showWeightedPath(report);
+
+            const graphPanel =
+                byId("graph").closest(".panel");
+
+            const timelinePanel =
+                byId("observed-timeline").closest(".panel");
+
+            if (graphPanel && timelinePanel) {
+                graphPanel.before(timelinePanel);
+            }
+        };
+    })();
+</script>
+<script>
+    (() => {
+        const encodedReport = "ew0KICAic2NoZW1hVmVyc2lvbiI6ICIxLjQiLA0KICAidG9vbFZlcnNpb24iOiAiMC44LjAiLA0KICAiZ2VuZXJhdGVkQXRVdGMiOiAiMjAyNi0xMS0yOVQxMjo0Mzo1OC4yNDMxNTc0KzAwOjAwIiwNCiAgInNvdXJjZUZpbGUiOiAiZGVtby1kZXBlbmRlbmNpZXMueG1sIiwNCiAgImFuYWx5c2lzVHlwZSI6ICJzeW50aGV0aWMtcmVhZGluZXNzLWFuYWx5c2lzIiwNCiAgImNvbmZpZ3VyYXRpb24iOiB7DQogICAgImNvbXBvbmVudHMiOiBbDQogICAgICB7DQogICAgICAgICJuYW1lIjogImRlbW8tcHJvdmlkZXIiLA0KICAgICAgICAiY29tbWFuZCI6ICJleGFtcGxlLXByb3ZpZGVyIiwNCiAgICAgICAgImRlcGVuZGVuY2llcyI6IFtdLA0KICAgICAgICAid2FpdEZvciI6IG51bGwsDQogICAgICAgICJyZXBhaXJNb2RlIjogbnVsbA0KICAgICAgfSwNCiAgICAgIHsNCiAgICAgICAgIm5hbWUiOiAiZGVtby1jb25zdW1lciIsDQogICAgICAgICJjb21tYW5kIjogImV4YW1wbGUtY29uc3VtZXIiLA0KICAgICAgICAiZGVwZW5kZW5jaWVzIjogWw0KICAgICAgICAgIHsNCiAgICAgICAgICAgICJjb21wb25lbnROYW1lIjogImRlbW8tcHJvdmlkZXIiLA0KICAgICAgICAgICAgInN0YXRlIjogbnVsbA0KICAgICAgICAgIH0NCiAgICAgICAgXSwNCiAgICAgICAgIndhaXRGb3IiOiBudWxsLA0KICAgICAgICAicmVwYWlyTW9kZSI6IG51bGwNCiAgICAgIH0NCiAgICBdDQogIH0sDQogICJhbmFseXNpcyI6IHsNCiAgICAiY29tcG9uZW50Q291bnQiOiAyLA0KICAgICJkZXBlbmRlbmN5Q291bnQiOiAxLA0KICAgICJkaWFnbm9zdGljcyI6IFtdLA0KICAgICJzdGFydHVwT3JkZXIiOiBbDQogICAgICAiZGVtby1wcm92aWRlciIsDQogICAgICAiZGVtby1jb25zdW1lciINCiAgICBdLA0KICAgICJpc1ZhbGlkIjogdHJ1ZQ0KICB9LA0KICAicmVhZGluZXNzIjogew0KICAgICJzZXJ2aWNlcyI6IFsNCiAgICAgIHsNCiAgICAgICAgImNvbXBvbmVudCI6ICJkZW1vLXByb3ZpZGVyIiwNCiAgICAgICAgInBpZCI6IDEwMCwNCiAgICAgICAgInN0YXJ0ZWRBdE5zIjogMTAwMDAwMDAwMCwNCiAgICAgICAgInJlYWR5QXROcyI6IG51bGwsDQogICAgICAgICJzdGFydHVwRHVyYXRpb25NcyI6IG51bGwsDQogICAgICAgICJpc0NvbXBsZXRlIjogZmFsc2UNCiAgICAgIH0sDQogICAgICB7DQogICAgICAgICJjb21wb25lbnQiOiAiZGVtby1jb25zdW1lciIsDQogICAgICAgICJwaWQiOiAxMDEsDQogICAgICAgICJzdGFydGVkQXROcyI6IDMwMDAwMDAwMDAsDQogICAgICAgICJyZWFkeUF0TnMiOiAzMjAwMDAwMDAwLA0KICAgICAgICAic3RhcnR1cER1cmF0aW9uTXMiOiAyMDAsDQogICAgICAgICJpc0NvbXBsZXRlIjogdHJ1ZQ0KICAgICAgfQ0KICAgIF0sDQogICAgImNvbnN0cmFpbnRzIjogWw0KICAgICAgew0KICAgICAgICAicHJlcmVxdWlzaXRlIjogImRlbW8tcHJvdmlkZXIiLA0KICAgICAgICAiZGVwZW5kZW50IjogImRlbW8tY29uc3VtZXIiLA0KICAgICAgICAic3RhdHVzIjogIkluZGV0ZXJtaW5hdGUiLA0KICAgICAgICAiZ2FwTXMiOiBudWxsLA0KICAgICAgICAicmVhc29uQ29kZSI6ICJNSVNTSU5HX1RJTUVTVEFNUCIsDQogICAgICAgICJleHBsYW5hdGlvbiI6ICJSZXF1aXJlZCBsaWZlY3ljbGUgdGltZXN0YW1wcyBhcmUgaW5jb21wbGV0ZS4iDQogICAgICB9DQogICAgXSwNCiAgICAic2F0aXNmaWVkQ291bnQiOiAwLA0KICAgICJ2aW9sYXRlZENvdW50IjogMCwNCiAgICAiaW5kZXRlcm1pbmF0ZUNvdW50IjogMQ0KICB9LA0KICAiZXZpZGVuY2VTb3VyY2UiOiAic3ludGhldGljLWluY29tcGxldGUtZXZpZGVuY2UuanNvbmwiLA0KICAicHJvdmVuYW5jZSI6IHsNCiAgICAic2NoZW1hVmVyc2lvbiI6ICIxLjEiLA0KICAgICJydW5JZCI6ICI4NjUzNGQzZS0xNDRlLTQ5M2EtYjk4My04OGViMTMwMGFhMjEiLA0KICAgICJzb3VyY2UiOiAic3ludGhldGljLWZpeHR1cmUiLA0KICAgICJjbG9jayI6ICJDTE9DS19NT05PVE9OSUMiLA0KICAgICJzdGF0dXMiOiAiTWV0YWRhdGFDb25zaXN0ZW50IiwNCiAgICAiaXNDb25zaXN0ZW50IjogdHJ1ZQ0KICB9LA0KICAidGltaW5nIjogew0KICAgICJzdGF0dXMiOiAiUGFydGlhbCIsDQogICAgIm9yaWdpblRpbWVzdGFtcE5zIjogMzAwMDAwMDAwMCwNCiAgICAib2JzZXJ2ZWRNYWtlc3Bhbk1zIjogbnVsbCwNCiAgICAidGltZWxpbmUiOiBbDQogICAgICB7DQogICAgICAgICJjb21wb25lbnQiOiAiZGVtby1wcm92aWRlciIsDQogICAgICAgICJwaWQiOiBudWxsLA0KICAgICAgICAicmVsYXRpdmVTdGFydE1zIjogbnVsbCwNCiAgICAgICAgInJlbGF0aXZlUmVhZHlNcyI6IG51bGwsDQogICAgICAgICJpbml0aWFsaXphdGlvbkR1cmF0aW9uTXMiOiBudWxsLA0KICAgICAgICAiYWxsUHJlcmVxdWlzaXRlc1JlYWR5TXMiOiBudWxsLA0KICAgICAgICAib2JzZXJ2ZWRHYXBNcyI6IG51bGwsDQogICAgICAgICJsYXRlc3RSZWFkeVByZXJlcXVpc2l0ZSI6IG51bGwsDQogICAgICAgICJzdGF0dXMiOiAiTWlzc2luZ09yQW1iaWd1b3VzVGltaW5nIg0KICAgICAgfSwNCiAgICAgIHsNCiAgICAgICAgImNvbXBvbmVudCI6ICJkZW1vLWNvbnN1bWVyIiwNCiAgICAgICAgInBpZCI6IDEwMSwNCiAgICAgICAgInJlbGF0aXZlU3RhcnRNcyI6IDAsDQogICAgICAgICJyZWxhdGl2ZVJlYWR5TXMiOiAyMDAsDQogICAgICAgICJpbml0aWFsaXphdGlvbkR1cmF0aW9uTXMiOiAyMDAsDQogICAgICAgICJhbGxQcmVyZXF1aXNpdGVzUmVhZHlNcyI6IG51bGwsDQogICAgICAgICJvYnNlcnZlZEdhcE1zIjogbnVsbCwNCiAgICAgICAgImxhdGVzdFJlYWR5UHJlcmVxdWlzaXRlIjogbnVsbCwNCiAgICAgICAgInN0YXR1cyI6ICJJbmNvbXBsZXRlUHJlcmVxdWlzaXRlRXZpZGVuY2UiDQogICAgICB9DQogICAgXSwNCiAgICAibG9uZ2VzdERlcGVuZGVuY3lQYXRoIjogbnVsbCwNCiAgICAibm90ZXMiOiBbDQogICAgICAiVGltaW5ncyByZXByZXNlbnQgb2JzZXJ2ZWQgYXBwbGljYXRpb24gbGlmZWN5Y2xlIGV2ZW50cy4iLA0KICAgICAgIk9ic2VydmVkIGdhcHMgYXJlIG5vdCBleGNsdXNpdmVseSBhdHRyaWJ1dGFibGUgdG8gU0xNLiIsDQogICAgICAiVmlydHVhbCBtYWNoaW5lIHRpbWluZ3MgYXJlIG5vdCByZWFsLXRpbWUgZ3VhcmFudGVlcy4iLA0KICAgICAgIkF0IGxlYXN0IG9uZSBjb25maWd1cmVkIGNvbXBvbmVudCBoYXMgbWlzc2luZyBvciBhbWJpZ3VvdXMgdGltaW5nIGV2aWRlbmNlLiIsDQogICAgICAiRnVsbCBtYWtlc3BhbiBhbmQgd2VpZ2h0ZWQgZGVwZW5kZW5jeSBwYXRoIGNhbm5vdCBiZSBlc3RhYmxpc2hlZC4iDQogICAgXQ0KICB9LA0KICAid2hhdElmIjogbnVsbA0KfQ==";
+
+        try {
+            const bytes = Uint8Array.from(
+                atob(encodedReport),
+                character => character.charCodeAt(0)
+            );
+
+            const json = new TextDecoder("utf-8")
+                .decode(bytes);
+
+            renderReport(JSON.parse(json));
+        } catch (error) {
+            const message = document.getElementById(
+                "error-message"
+            );
+
+            message.hidden = false;
+
+            message.textContent =
+                "Unable to load embedded report: " +
+                error.message;
+        }
+    })();
+</script>
+</body>
+</html>

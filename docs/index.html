@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description"
+          content="Explore recorded QNX startup experiments and interactive readiness reports with SLMScope.">
+
+    <title>SLMScope | QNX Startup Analysis</title>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --background: #090e18;
+            --panel: #111a29;
+            --border: #253247;
+            --text: #edf2f7;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --green: #34d399;
+            --yellow: #fbbf24;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--text);
+            font-family: "Segoe UI", Arial, sans-serif;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1160px;
+            margin: auto;
+            padding: 40px 24px;
+        }
+
+        .hero {
+            padding: 48px 0 32px;
+        }
+
+        .eyebrow {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        h1 {
+            font-size: clamp(42px, 8vw, 72px);
+            letter-spacing: -2px;
+            margin: 12px 0;
+            line-height: 1.1;
+        }
+
+        h1 span { color: var(--accent); }
+
+        h2 { margin: 0 0 12px; }
+
+        h3 { margin: 8px 0 12px; }
+
+        .subtitle {
+            font-size: 23px;
+            max-width: 760px;
+        }
+
+        .muted { color: var(--muted); }
+
+        .buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 24px 0;
+        }
+
+        a.button {
+            display: inline-block;
+            padding: 11px 18px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #172337;
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        a.primary {
+            background: var(--accent);
+            color: #08111a;
+            border-color: var(--accent);
+        }
+
+        a.button:hover {
+            border-color: var(--accent);
+            filter: brightness(1.12);
+        }
+
+        a:focus-visible {
+            outline: 3px solid var(--yellow);
+            outline-offset: 4px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(260px, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card p { color: var(--muted); }
+
+        .card .buttons {
+            margin-top: auto;
+            margin-bottom: 0;
+        }
+
+        .metric {
+            font-size: 30px;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .label {
+            display: inline-block;
+            font-size: 11px;
+            letter-spacing: 1px;
+            font-weight: bold;
+            color: var(--green);
+        }
+
+        .synthetic { color: var(--yellow); }
+
+        section {
+            margin: 38px 0;
+        }
+
+        .notice {
+            padding: 18px;
+            background: var(--panel);
+            border-left: 3px solid var(--accent);
+            border-radius: 7px;
+        }
+
+        footer {
+            padding: 24px 0;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 20px 16px; }
+            .hero { padding: 20px 0; }
+            .subtitle { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+<main class="container">
+
+    <header class="hero">
+        <div class="eyebrow">
+            QNX GLOBAL HACKATHON 2026
+        </div>
+
+        <h1>SLM<span>Scope</span></h1>
+
+        <p class="subtitle">
+            A process can be started without being ready.
+            Understand QNX application startup with recorded
+            lifecycle evidence and dependency analysis.
+        </p>
+
+        <p class="muted">
+            Open-source developer tooling for QNX OS 8.0.
+            No installation required to explore these reports.
+        </p>
+
+        <div class="buttons">
+            <a class="button primary" href="demo/pathname.html">
+                Explore real QNX evidence
+            </a>
+
+            <a class="button"
+               href="https://github.com/denizumur/slmscope">
+                Source code
+            </a>
+
+            <a class="button"
+               href="https://github.com/denizumur/slmscope/blob/main/EVIDENCE.md">
+                Technical evidence
+            </a>
+        </div>
+    </header>
+
+    <section class="grid">
+        <article class="card">
+            <div class="metric">3</div>
+            <p>Recorded QNX SLM experiments</p>
+        </article>
+
+        <article class="card">
+            <div class="metric">73</div>
+            <p>Automated tests</p>
+        </article>
+
+        <article class="card">
+            <div class="metric">Windows + Linux</div>
+            <p>Cross-platform host CI</p>
+        </article>
+    </section>
+
+    <section>
+        <h2>Recorded QNX experiments</h2>
+
+        <p class="muted">
+            These reports use lifecycle events collected from
+            native example processes running on QNX 8.0.
+        </p>
+
+        <div class="grid">
+
+            <article class="card">
+                <span class="label">RECORDED QNX EVIDENCE</span>
+
+                <h3>Pathname readiness</h3>
+
+                <div class="metric">47.353 ms</div>
+
+                <p>
+                    Observed gap between provider readiness
+                    and dependent startup in a controlled
+                    SLM pathname experiment.
+                </p>
+
+                <div class="buttons">
+                    <a class="button"
+                       href="demo/pathname.html">
+                        Open report
+                    </a>
+                </div>
+            </article>
+
+            <article class="card">
+                <span class="label">RECORDED + HYPOTHETICAL</span>
+
+                <h3>Baseline and what-if</h3>
+
+                <div class="metric">2670.241 ms</div>
+
+                <p>
+                    Explore the baseline dependency chain
+                    and a hypothetical initialization
+                    duration adjustment.
+                </p>
+
+                <div class="buttons">
+                    <a class="button"
+                       href="demo/baseline.html">
+                        Open report
+                    </a>
+                </div>
+            </article>
+
+            <article class="card">
+                <span class="label">RECORDED QNX EVIDENCE</span>
+
+                <h3>Validation experiment</h3>
+
+                <div class="metric">2084.430 ms</div>
+
+                <p>
+                    A subsequent QNX experiment for
+                    comparison with the previously
+                    recorded prediction.
+                </p>
+
+                <div class="buttons">
+                    <a class="button"
+                       href="demo/validation.html">
+                        Open report
+                    </a>
+                </div>
+            </article>
+
+        </div>
+    </section>
+
+    <section>
+        <h2>Synthetic diagnostic examples</h2>
+
+        <div class="notice">
+            These examples use artificial timestamps to
+            demonstrate analysis behavior. They are not
+            recorded QNX measurements.
+        </div>
+
+        <div class="grid" style="margin-top:18px">
+
+            <article class="card">
+                <span class="label synthetic">
+                    SYNTHETIC EXAMPLE
+                </span>
+
+                <h3>Readiness mismatch</h3>
+
+                <p>
+                    Explore how SLMScope reports a
+                    hypothetical early-start relationship.
+                </p>
+
+                <div class="buttons">
+                    <a class="button"
+                       href="demo/synthetic-mismatch.html">
+                        Open example
+                    </a>
+                </div>
+            </article>
+
+            <article class="card">
+                <span class="label synthetic">
+                    SYNTHETIC EXAMPLE
+                </span>
+
+                <h3>Incomplete evidence</h3>
+
+                <p>
+                    See how missing lifecycle information
+                    produces an indeterminate result.
+                </p>
+
+                <div class="buttons">
+                    <a class="button"
+                       href="demo/synthetic-incomplete.html">
+                        Open example
+                    </a>
+                </div>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="notice">
+        <h2>Evidence, not assumptions</h2>
+
+        <p>
+            SLMScope separates recorded application lifecycle
+            measurements from hypothetical predictions.
+            Virtual machine timings are not hard real-time
+            guarantees, and application readiness is not
+            equivalent to SLM activation.
+        </p>
+
+        <a class="button"
+           href="https://github.com/denizumur/slmscope/blob/main/docs/EXPERIMENTAL_VALIDATION.md">
+            Read experimental methodology
+        </a>
+    </section>
+
+    <footer>
+        SLMScope · Developed by Deniz Umur · MIT License ·
+        Independent open-source project
+    </footer>
+
+</main>
+</body>
+</html>
